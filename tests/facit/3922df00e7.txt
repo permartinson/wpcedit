@@ -88,7 +88,7 @@ sprite 37/4: data 0254de3f76df  bmp 18dda631da2c  bmp-inverted a26ef0ac0c8e
 sprite 38/1: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 38/16: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 39/1: data 95d9ee07168a  bmp e51c096c4db5  bmp-inverted dde2e4b2197d
-sprite 39/2: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+sprite 39/2: data 435f6564aa90  bmp a9f370dfaae0  bmp-inverted 0f429810ffca
 sprite 40/1: data a40f9e287053  bmp 2b35d3b1fa58  bmp-inverted 4deb361d77c1
 sprite 40/22: data 5ea70056307e  bmp 17114862dc62  bmp-inverted 61f4d70981d7
 sprite 41/1: data 4f7e5327c802  bmp 1eb42e266171  bmp-inverted fac7746f867b

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated the WPCEdit.js library from 0.5.2 to 0.6.0. Full frame images with encoding 0x00, which were shown empty, now show their content; bi-color sprites with a pointer to their other plane (0xFE), which were empty, now show their image; a few 0x0A/0x0B images get the right last byte. The export facit changes for 34 sprites in 9 ROMs, all of them empty before.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

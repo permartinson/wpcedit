@@ -100,10 +100,10 @@ sprite 43/10: data 54bdce6649f8  bmp aa6b132945e8  bmp-inverted 9b1db802ff1d
 sprite 44/32: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 44/127: data 97c6712a9cd7  bmp 33fdf1137f45  bmp-inverted 73728b520f36
 sprite 45/32: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
-sprite 45/127: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+sprite 45/127: data bc8eec6b6921  bmp 04b968213146  bmp-inverted 9a2bf9f94a61
 sprite 46/44: data c44ad3dc2af5  bmp c69ccaed4a56  bmp-inverted 1910be824f93
 sprite 46/57: data 0b9a2e4a2fb5  bmp 40a358d48e9b  bmp-inverted 3c6516dcbb5c
-sprite 47/1: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+sprite 47/1: data 9a1c17edd987  bmp ee0ca25dd13e  bmp-inverted 257f8415d660
 sprite 47/78: data f65d2be32172  bmp 1374da7ad206  bmp-inverted 67d6163287ae
 sprite 48/1: data b7df5bb06ce0  bmp c0d0952c7b67  bmp-inverted 6f2390dbd1b2
 sprite 48/30: data 8fc21dc25856  bmp 407aec984d60  bmp-inverted 4f14fa0e5e9c
