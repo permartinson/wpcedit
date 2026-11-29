@@ -39,7 +39,7 @@ export default {
         this.$emit('openModal',{index:event.index,tableIndex:event.tableIndex});
       },
     getFrame(index) {
-        return MainStore.getSpriteCentered(this.tableIndex,index);
+        return MainStore.getSpriteCentered(this.tableIndex,index).planes[0];
       }
   }
 }

@@ -66,7 +66,7 @@ describe('main store', () => {
       expect(store.maxFullFrameIndex).toBeGreaterThan(0);
 
       const fullFrame = store.getFullFrameImageAt(0);
-      expect(fullFrame.image).toHaveLength(512); // 128 x 32 pixels, 1 bit each
+      expect(fullFrame.planes[0]).toHaveLength(512); // 128 x 32 pixels, 1 bit each
 
       const tables = Object.keys(store.spriteTableMap);
       expect(tables.length).toBeGreaterThan(0);

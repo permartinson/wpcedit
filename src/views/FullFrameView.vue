@@ -87,11 +87,10 @@
       getFrame(index) {
         const offset = this.currPage*this.pageLength;
         index += offset;
-        // Read image and type at once: the library reuses one plane object.
         const plane = MainStore.getFullFrameImageAt(index);
         return {
-          image: plane.image,
-          label: `Full frame image ${index}, encoding ${toHex(plane.type)}`
+          image: plane.planes[0],
+          label: `Full frame image ${index}, encoding ${toHex(plane.encoding)}`
         };
       },
       nextPage() {

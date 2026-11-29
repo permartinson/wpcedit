@@ -125,8 +125,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
     test.skip(!name, `ROM not found in ${romFolder}`);
 
     const data = readRom(name);
-    WPCEdit.init();
-    WPCEdit.setRom(data);
+    const rom = WPCEdit.load(data);
     const facit = [`# ${description}`];
     const record = (label, dmds) => {
       dmds.forEach((dmd, n) => facit.push(`${label} ${dmd.kind} ${n}: ${fingerprint(dmd)}`));
@@ -150,7 +149,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
       const dmds = await readDmds(page, '.fullframe-list');
       expect(dmds.length).toBeGreaterThan(0);
       dmds.forEach((dmd, index) => {
-        const image = WPCEdit.fullFrameImage.getPlaneAt(index).image;
+        const image = rom.fullFrames.get(index).planes[0];
         expect(dmd.levels, `full frame image ${index}`).toBe(expectedLevels(image));
       });
       record('fullframe list', dmds);
@@ -205,7 +204,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
 
     await test.step('checksum', async () => {
       await openFromHome(page, 'Checksum tool');
-      const stored = WPCEdit.checksum.stored.toString(16).padStart(4, '0').toUpperCase();
+      const stored = rom.checksum.stored.toString(16).padStart(4, '0').toUpperCase();
       await expect(page.getByText(stored, { exact: true }).first()).toBeVisible();
       await backToHome(page);
     });

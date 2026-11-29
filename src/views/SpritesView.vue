@@ -93,7 +93,7 @@
         this.showModal = true;
       },
       getSprite(index) {
-        return MainStore.getSpriteAt(1,index).image;
+        return MainStore.getSpriteAt(1,index).planes[0];
       },
       spriteTables() {
         return MainStore.vsImageIndexMap.length;

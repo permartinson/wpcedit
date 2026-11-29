@@ -2,6 +2,7 @@
 // and BMP, merging of planes and placing sprites in a full frame image.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { DmdImage } from 'wpcedit';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { romFolder, romFiles, readRom } from './romFiles.js';
 import { dmdHeight, dmdWidth, litPixels, pixelAt, readBmp } from './dmdPixels.js';
@@ -17,23 +18,16 @@ vi.mock('../src/stores/idb.js', () => {
 
 const fullFrameBytes = (dmdWidth / 8) * dmdHeight; // 512
 
-// A made-up plane in the format the library uses
-function makePlane(width, height, image, extra = {}) {
-  const size = image.length;
-  return {
+// A made-up image in the format the library uses
+function makeImage(width, height, plane, extra = {}) {
+  return new DmdImage({
     width,
     height,
-    image: Uint8Array.from(image),
-    mask: new Uint8Array(size),
-    xor: new Uint8Array(size),
-    flags: new Uint8Array(size),
-    xOffset: 0,
-    yOffset: 0,
-    type: 0,
+    planes: [Uint8Array.from(plane)],
+    encoding: 0,
     address: 0,
-    tableAddress: 0,
     ...extra,
-  };
+  });
 }
 
 // The first and last index of every sprite table, as [table, index]
@@ -106,27 +100,27 @@ describe('export as BMP', () => {
 
 describe('merging planes', () => {
   it('applies the mask and the xor flags of the second plane', () => {
-    const image1 = Uint8Array.from([0x0a, 0xf0, 0x0f, 0x55]);
-    const plane2 = makePlane(32, 1, [0x01, 0x00, 0xaa, 0x00], {
+    const image1 = makeImage(32, 1, [0x0a, 0xf0, 0x0f, 0x55]);
+    const image2 = makeImage(32, 1, [0x01, 0x00, 0xaa, 0x00], {
       mask: Uint8Array.from([0x00, 0xff, 0x00, 0x00]),
-      flags: Uint8Array.from([0x00, 0x00, 0x0f, 0xff]),
+      xorFlags: Uint8Array.from([0x00, 0x00, 0x0f, 0xff]),
       xor: Uint8Array.from([0x00, 0x00, 0x0f, 0xf0]),
     });
-    const merged = store.mergePlanes(image1, plane2);
+    const merged = store.mergePlanes(image1, image2).planes[0];
     // byte 0: no mask and no flags, so the second image is used
     // byte 1: masked, so the first image is kept
     // byte 2: xor flags on lit bits of the first image add nothing
     // byte 3: low bits are skipped (copied from the first image),
     //         high bits are flipped from the first image
     expect(Array.from(merged)).toEqual([0x01, 0xf0, 0xaa, 0xa5]);
-    expect(Array.from(image1)).toEqual([0x0a, 0xf0, 0x0f, 0x55]);
-    expect(Array.from(plane2.image)).toEqual([0x01, 0x00, 0xaa, 0x00]);
+    expect(Array.from(image1.planes[0])).toEqual([0x0a, 0xf0, 0x0f, 0x55]);
+    expect(Array.from(image2.planes[0])).toEqual([0x01, 0x00, 0xaa, 0x00]);
   });
 });
 
 describe('placing a sprite in a full frame image', () => {
   // 8 x 2 pixels: a full line on top, and the two end pixels below
-  const sprite = makePlane(8, 2, [0xff, 0x81]);
+  const sprite = makeImage(8, 2, [0xff, 0x81]);
   const expectedPixels = (x0, y0) => [
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((x) => [x0 + x, y0]),
     [x0, y0 + 1],
@@ -138,7 +132,7 @@ describe('placing a sprite in a full frame image', () => {
     .sort();
 
   it.each([[0, 0], [3, 5], [117, 30]])('places it at %i,%i', (x, y) => {
-    const image = store.getSpriteAsFullFrame(sprite, x, y);
+    const image = store.getSpriteAsFullFrame(sprite, x, y).planes[0];
     expect(image).toHaveLength(fullFrameBytes);
     expect(litPixels(image).sort()).toEqual(asStrings(expectedPixels(x, y)));
   });
@@ -146,7 +140,7 @@ describe('placing a sprite in a full frame image', () => {
   // Before WPCEdit.js 0.5.2, the part outside the right edge came back on
   // the left side of the next row
   it('cuts the sprite off at the right edge', () => {
-    const image = store.getSpriteAsFullFrame(sprite, 125, 5);
+    const image = store.getSpriteAsFullFrame(sprite, 125, 5).planes[0];
     expect(litPixels(image).sort()).toEqual(asStrings(expectedPixels(125, 5)));
   });
 });
@@ -165,7 +159,7 @@ describe('with ROM files', () => {
 
     it('exports the first and last full frame image as a data array', () => {
       for (const index of [0, store.maxFullFrameIndex - 1]) {
-        const image = store.getFullFrameImageAt(index).image;
+        const image = store.getFullFrameImageAt(index).planes[0];
         const before = Uint8Array.from(image);
         const values = store.exportAsDataArray(image).split(',');
         expect(values.pop()).toBe(''); // the text ends with a comma
@@ -178,9 +172,9 @@ describe('with ROM files', () => {
     });
 
     it('exports full frame images and sprites as BMP with every pixel in place', () => {
-      const images = [Uint8Array.from(store.getFullFrameImageAt(0).image)];
+      const images = [Uint8Array.from(store.getFullFrameImageAt(0).planes[0])];
       for (const [table, index] of firstAndLastSprites(store)) {
-        images.push(Uint8Array.from(store.getSpriteCentered(table, index)));
+        images.push(Uint8Array.from(store.getSpriteCentered(table, index).planes[0]));
       }
       for (const image of images) {
         const before = Uint8Array.from(image);
@@ -201,9 +195,9 @@ describe('with ROM files', () => {
     it('exports the blend image like a normal export of the next image', () => {
       // "Export blend plane" exports the image at the next index
       const index = 0;
-      const blend = Uint8Array.from(store.getFullFrameImageAt(index + 1).image);
+      const blend = Uint8Array.from(store.getFullFrameImageAt(index + 1).planes[0]);
       store.getFullFrameImageAt(index); // the main image is shown as well
-      const next = Uint8Array.from(store.getFullFrameImageAt(index + 1).image);
+      const next = Uint8Array.from(store.getFullFrameImageAt(index + 1).planes[0]);
       expect(store.exportAsDataArray(blend)).toBe(store.exportAsDataArray(next));
       expect(store.exportAs1bitBmp(blend, false, 128, 32)).toBe(store.exportAs1bitBmp(next, false, 128, 32));
       expect(store.exportAs1bitBmp(blend, true, 128, 32)).toBe(store.exportAs1bitBmp(next, true, 128, 32));
@@ -211,22 +205,22 @@ describe('with ROM files', () => {
 
     it('merges an image with the next one without changing them', () => {
       const index = Math.floor(store.maxFullFrameIndex / 2);
-      const image1 = store.getFullFrameImageAt(index).image;
-      const copy1 = Uint8Array.from(image1);
-      const plane2 = store.getFullFrameImageAt(index + 1);
-      const copy2 = Uint8Array.from(plane2.image);
-      const merged = store.mergePlanes(image1, plane2);
+      const image1 = store.getFullFrameImageAt(index);
+      const copy1 = Uint8Array.from(image1.planes[0]);
+      const image2 = store.getFullFrameImageAt(index + 1);
+      const copy2 = Uint8Array.from(image2.planes[0]);
+      const merged = store.mergePlanes(image1, image2).planes[0];
       expect(merged).toHaveLength(fullFrameBytes);
-      expect(image1).toEqual(copy1);
-      expect(plane2.image).toEqual(copy2);
+      expect(image1.planes[0]).toEqual(copy1);
+      expect(image2.planes[0]).toEqual(copy2);
     });
 
     it('centers the first and last sprite of each table without losing pixels', () => {
       for (const [table, index] of firstAndLastSprites(store)) {
         const sprite = store.getSpriteAt(table, index);
-        const spritePixels = litPixels(sprite.image, sprite.width, sprite.height).length;
+        const spritePixels = litPixels(sprite.planes[0], sprite.width, sprite.height).length;
         const fits = sprite.width <= dmdWidth && sprite.height <= dmdHeight;
-        const centered = store.getSpriteCentered(table, index);
+        const centered = store.getSpriteCentered(table, index).planes[0];
         expect(centered, `table ${table}, index ${index}`).toHaveLength(fullFrameBytes);
         if (fits) {
           expect(litPixels(centered).length, `table ${table}, index ${index}`).toBe(spritePixels);

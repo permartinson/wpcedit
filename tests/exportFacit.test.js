@@ -44,15 +44,14 @@ function describeExports(store) {
   // Full frame images
   lines.push('# Full frame images');
   for (const index of [...new Set([0, 1, middle, lastIndex])]) {
-    const image = Uint8Array.from(store.getFullFrameImageAt(index).image);
+    const image = Uint8Array.from(store.getFullFrameImageAt(index).planes[0]);
     lines.push(exportLine(store, `fullframe ${index}`, image, image));
   }
 
   // Merged images, as with "Merge" in the full frame window (without in-betweening)
   lines.push('', '# Merged images');
   for (const index of [...new Set([0, middle])]) {
-    const image1 = Uint8Array.from(store.getFullFrameImageAt(index).image);
-    const merged = store.mergePlanes(image1, store.getFullFrameImageAt(index + 1));
+    const merged = store.mergePlanes(store.getFullFrameImageAt(index), store.getFullFrameImageAt(index + 1)).planes[0];
     lines.push(exportLine(store, `merged ${index}+${index + 1}`, merged, merged));
   }
 
@@ -64,8 +63,8 @@ function describeExports(store) {
       if (index === undefined) {
         continue;
       }
-      const sprite = Uint8Array.from(store.getSpriteAt(table, index).image);
-      const centered = Uint8Array.from(store.getSpriteCentered(table, index));
+      const sprite = Uint8Array.from(store.getSpriteAt(table, index).planes[0]);
+      const centered = Uint8Array.from(store.getSpriteCentered(table, index).planes[0]);
       lines.push(exportLine(store, `sprite ${table}/${index}`, sprite, centered));
     }
   });

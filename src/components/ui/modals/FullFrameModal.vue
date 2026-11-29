@@ -162,13 +162,13 @@ export default {
             return `Image ${toHex(MainStore.getFullFrameImageAt(this.planeIndices.current).address,6)}`;
         },
         subTitle() {
-            return `Table ${toHex(MainStore.getFullFrameImageAt(this.planeIndices.current).tableAddress,6)}`;
+            return `Table ${toHex(MainStore.getGraphicsTableAddress(),6)}`;
         }
     },
     methods: {
         // Descriptions of the images for screen readers
         imageName(index) {
-            return `Image ${index}, encoding ${toHex(MainStore.getFullFrameImageAt(index).type)}`;
+            return `Image ${index}, encoding ${toHex(MainStore.getFullFrameImageAt(index).encoding)}`;
         },
         mainDescription() {
             const indices = this.planeIndices;
@@ -200,52 +200,52 @@ export default {
         mainImage() {
             const indices = this.planeIndices;
             if(this.doMerge0) { // apply the merge image if checked
-                let image1 = MainStore.getFullFrameImageAt(indices.current).image;
+                let image1 = MainStore.getFullFrameImageAt(indices.current);
                 if(this.doInBetween0) { // if in-betweening is active (default), figure out the frames between the main frame and the merge frame
                     for(let i=1; i<=Math.abs(indices.merge0-indices.current); i++) {
                         if(this.doBlend && i%2!=0) { // if blend is active, only use every second frame (because the other most likely belongs to the blend frame)
                             continue;
                         } else {
-                            const plane2 = MainStore.getFullFrameImageAt(indices.current+i);
-                            image1 = MainStore.mergePlanes(image1,plane2);
+                            const image2 = MainStore.getFullFrameImageAt(indices.current+i);
+                            image1 = MainStore.mergePlanes(image1,image2);
                         }
                     }
                 } else {
-                    const plane2 = MainStore.getFullFrameImageAt(indices.merge0);
-                    image1 = MainStore.mergePlanes(image1,plane2);
+                    const image2 = MainStore.getFullFrameImageAt(indices.merge0);
+                    image1 = MainStore.mergePlanes(image1,image2);
                 }
-                return image1;
+                return image1.planes[0];
             }
-            return MainStore.getFullFrameImageAt(indices.current).image;
+            return MainStore.getFullFrameImageAt(indices.current).planes[0];
         },
         blendImage() {
             const indices = this.planeIndices;
-            let image1 = MainStore.getFullFrameImageAt(indices.blend).image;
+            let image1 = MainStore.getFullFrameImageAt(indices.blend);
             if(this.doMerge1) { // apply the merge image if checked
                 if(this.doInBetween1) { // if in-betweening is active (default), figure out the frames between the main frame and the merge frame
                     for(let i=1; i<=Math.abs(indices.merge1-indices.current); i++) {
                         if(this.doBlend && i%2!=1) { // if blend is active, only use every second frame (because the other most likely belongs to the main frame)
                             continue;
                         } else {
-                            const plane2 = MainStore.getFullFrameImageAt(indices.current+i);
-                            image1 = MainStore.mergePlanes(image1,plane2)
+                            const image2 = MainStore.getFullFrameImageAt(indices.current+i);
+                            image1 = MainStore.mergePlanes(image1,image2)
                         }
                     }
                 } else {
-                    const plane2 = MainStore.getFullFrameImageAt(indices.merge1);
-                    image1 = MainStore.mergePlanes(image1,plane2)
+                    const image2 = MainStore.getFullFrameImageAt(indices.merge1);
+                    image1 = MainStore.mergePlanes(image1,image2)
                 }
-                return image1;
+                return image1.planes[0];
             }
-            return MainStore.getFullFrameImageAt(indices.blend).image;
+            return MainStore.getFullFrameImageAt(indices.blend).planes[0];
         },
         merge0Image() {
             const indices = this.planeIndices;
-            return MainStore.getFullFrameImageAt(indices.merge0).image;
+            return MainStore.getFullFrameImageAt(indices.merge0).planes[0];
         },
         merge1Image() {
             const indices = this.planeIndices;
-            return MainStore.getFullFrameImageAt(indices.merge1).image;
+            return MainStore.getFullFrameImageAt(indices.merge1).planes[0];
         },
         setBlendStatus(state) {
             if(state == true) {

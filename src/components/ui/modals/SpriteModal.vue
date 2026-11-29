@@ -169,7 +169,7 @@ export default {
                 this.yOffset0 = Math.floor((32-sprite.height)/2);
             }
             // position the sprite in a full frame at the offset position
-            return MainStore.getSpriteAsFullFrame(sprite,this.xOffset0,this.yOffset0);
+            return MainStore.getSpriteAsFullFrame(sprite,this.xOffset0,this.yOffset0).planes[0];
         },
         image1() {
             if(this.doBlend) {
@@ -186,7 +186,7 @@ export default {
                 this.yOffset1 = Math.floor((32-sprite.height)/2);
             }
             // position the sprite in a full frame at the offset position
-            return MainStore.getSpriteAsFullFrame(sprite,this.xOffset1,this.yOffset1);
+            return MainStore.getSpriteAsFullFrame(sprite,this.xOffset1,this.yOffset1).planes[0];
         },
         setBlendStatus(state) {
             if(state == true) {
@@ -253,7 +253,7 @@ export default {
             if(this.exportOption == 0) { // png export is handled within the main dmd component:
                 this.$refs.main.downloadPng();
             } else if(this.exportOption == 3) { // raw data array export
-                const dataString =  MainStore.exportAsDataArray(MainStore.getSpriteAt(this.table,index).image);
+                const dataString =  MainStore.exportAsDataArray(MainStore.getSpriteAt(this.table,index).planes[0]);
                 let link = document.createElement("a");
                 link.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(dataString);
                 const filename = "plane"+index+".txt";
@@ -278,7 +278,7 @@ export default {
                 // and i have note been able to figure out why, it might be som discrepancy in the
                 // declared size of the sprites and their actual size. Or something else.
                 // Anyway, as aworkaroud all sprites are now exported as full frame bmps.
-                const image = MainStore.getSpriteAsFullFrame(sprite,xOffset,yOffset);
+                const image = MainStore.getSpriteAsFullFrame(sprite,xOffset,yOffset).planes[0];
                 let bmp = MainStore.exportAs1bitBmp(image,inverted,128,32);
                 let link = document.createElement("a");
                 link.href = 'data:image/bmp;base64,' + bmp;

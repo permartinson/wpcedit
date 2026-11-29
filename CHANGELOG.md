@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Updated the WPCEdit.js library from 0.7.0 to 1.1.0, and moved the app to its new API: the store loads the ROM with `WPCEdit.load()` and gets the images, fonts and checksum from the `Rom` it returns, instead of the old static API that 1.0 removed. The app looks and works the same; the export facit and the screen facit are unchanged.
 - Updated the WPCEdit.js library from 0.6.0 to 0.7.0. The full frame list now ends at the last real image of the graphics table instead of showing the data after it (for example Fish Tales 806 images instead of 1482, Cactus Canyon 1453 instead of 2000). Bi-color sprites that hold both planes (header byte 0xFF) show their own first plane; before, it was a copy of the second. The export facit changes for 74 such sprites in 9 ROMs, and for the full frame images it picks from the middle and the end of the list, since the list is shorter. The app still uses the old API, which 0.7.0 keeps.
 - Updated the WPCEdit.js library from 0.5.2 to 0.6.0. Full frame images with encoding 0x00, which were shown empty, now show their content; bi-color sprites with a pointer to their other plane (0xFE), which were empty, now show their image; a few 0x0A/0x0B images get the right last byte. The export facit changes for 34 sprites in 9 ROMs, all of them empty before.
 

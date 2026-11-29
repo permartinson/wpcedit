@@ -1,9 +1,24 @@
 import { defineStore } from 'pinia';
-import { WPCEdit } from 'wpcedit';
+import { WPCEdit, DmdImage } from 'wpcedit';
 import { useStorage } from '@vueuse/core';
 import { set, get } from "./idb.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
+
+// The loaded ROM (a Rom from WPCEdit.load). It is kept outside the store's
+// state, so that Vue does not make the decoded data reactive.
+let rom = null;
+
+// An empty full frame, returned when an image or sprite can't be decoded,
+// so the views always get an image (like the old API, which gave an empty
+// 128 x 32 plane)
+const emptyImage = () => new DmdImage({
+    width: 128,
+    height: 32,
+    planes: [new Uint8Array(512)],
+    encoding: 0xff,
+    address: -1,
+});
 
 export const useMainStore = defineStore('mainStore', {
     state: () => {
@@ -23,6 +38,8 @@ export const useMainStore = defineStore('mainStore', {
             versionByte: '',
             fixupBytes: '',
             checksumIsValid: false,
+            stringLanguages: 0,
+            stringLanguage: 0,
             exportOption: 0,
             warnings: useStorage('warnings',  {
                 load: 0,
@@ -54,24 +71,31 @@ export const useMainStore = defineStore('mainStore', {
             );
         },
         loadRom(data,name) {
-            WPCEdit.init();
-            const result = WPCEdit.setRom(data);
-            if(!result.error) {
-                this.fileName = name;
-                this.romIsLoaded = true;
-                this.currentRomData = data;
-                set('currentRomData',this.currentRomData);
-                this.spriteTableMap = WPCEdit.variableSizedImage.indexMap;
-                this.storedChecksum = pad(WPCEdit.checksum.stored.toString(16),4).toUpperCase();
-                this.calculatedChecksum = pad(WPCEdit.checksum.calculated.toString(16),4).toUpperCase();
-                this.fixupBytes = pad(WPCEdit.checksum.delta.toString(16),4).toUpperCase();
-                this.versionByte = pad((WPCEdit.checksum.stored & 0xFF).toString(16),2).toString(16);
-                this.checksumIsValid = WPCEdit.checksum.isValid;
-                this.maxFullFrameIndex = WPCEdit.fullFrameImage.maxImageIndex;
+            try {
+                rom = WPCEdit.load(data);
+            } catch (error) {
+                console.warn(error.message);
+                return { error: true, msg: error.message };
             }
-            return result;
+            this.fileName = name;
+            this.romIsLoaded = true;
+            this.currentRomData = data;
+            set('currentRomData',this.currentRomData);
+            this.spriteTableMap = rom.fonts.map((font) => font.indices);
+            this.storedChecksum = pad(rom.checksum.stored.toString(16),4).toUpperCase();
+            this.calculatedChecksum = pad(rom.checksum.calculated.toString(16),4).toUpperCase();
+            this.fixupBytes = pad(rom.checksum.delta.toString(16),4).toUpperCase();
+            this.versionByte = pad((rom.checksum.stored & 0xFF).toString(16),2).toString(16);
+            this.checksumIsValid = rom.checksum.isValid;
+            this.maxFullFrameIndex = rom.fullFrames.count;
+            this.stringLanguages = rom.strings.languages;
+            if(this.stringLanguage >= this.stringLanguages) {
+                this.stringLanguage = 0;
+            }
+            return { error: false, msg: '' };
         },
         unloadRom() {
+            rom = null;
             set('currentRomData',null);
             this.currentRomData = null;
             this.romIsLoaded = false;
@@ -87,46 +111,69 @@ export const useMainStore = defineStore('mainStore', {
             this.fixupBytes = 0;
             this.checksumIsValid = false;
             this.maxFullFrameIndex = 0;
+            this.stringLanguages = 0;
+            this.stringLanguage = 0;
         },
+        // The images are DmdImages from the library: the pixels of an image
+        // are in image.planes[0], one bit per pixel.
         getFullFrameImageAt(index) {
-            return WPCEdit.fullFrameImage.getPlaneAt(index);
+            return rom?.fullFrames.get(index) ?? emptyImage();
+        },
+        // The ROM address of the graphics table
+        getGraphicsTableAddress() {
+            return rom?.graphicsTable.address ?? -1;
         },
         getSpriteAt(table,index) {
-            WPCEdit.variableSizedImage.table = table;
-            WPCEdit.variableSizedImage.index = index;
-            return WPCEdit.variableSizedImage.plane;
+            return rom?.fonts[table]?.glyph(index) ?? emptyImage();
         },
         getSpriteCentered(table,index) {
             // used by the sprite list item
-            WPCEdit.variableSizedImage.table = table;
-            WPCEdit.variableSizedImage.index = index;
-            const spritePlane = WPCEdit.variableSizedImage.plane
-            const xOffset = Math.floor((128-spritePlane.width)/2);
-            const yOffset = Math.floor((32-spritePlane.height)/2);
-            const sprite = WPCEdit.variableSizedImage.placeInFullFrame(WPCEdit.variableSizedImage.plane,xOffset,yOffset)
-            return sprite;
+            const sprite = this.getSpriteAt(table,index);
+            const xOffset = Math.floor((128-sprite.width)/2);
+            const yOffset = Math.floor((32-sprite.height)/2);
+            return WPCEdit.placeInFrame(sprite,xOffset,yOffset);
         },
         getSpriteAsFullFrame(sprite,posX,posY) {
-            return WPCEdit.variableSizedImage.placeInFullFrame(sprite,posX,posY)
+            return WPCEdit.placeInFrame(sprite,posX,posY);
         },
-        mergePlanes(img1,plane2) {
-            return WPCEdit.fullFrameImage.mergePlanes(img1,plane2);
+        // Shows the full frame image on top of the one below, using its mask and xor data
+        mergePlanes(below,image) {
+            return WPCEdit.mergePlanes(below,image);
         },
         updateChecksum(version) {
-            const result = WPCEdit.checksum.update(version);
-            if(result.status == 1) { // it it went well, reload with the updated rom
-                this.loadRom(result.data,this.fileName);
+            const status = rom.checksum.update(version);
+            if(status == 1) { // it it went well, reload with the updated rom
+                this.loadRom(rom.toBytes(),this.fileName);
                 this.romIsAltered = true; // the rom is now altered
             }
-            return result.status;
+            return status;
         },
         disableChecksum() {
-            const result = WPCEdit.checksum.disable();
-            if(result.status == 1) { // it it went well, reload with the updated rom
-                this.loadRom(result.data,this.fileName);
+            const status = rom.checksum.disable();
+            if(status == 1) { // it it went well, reload with the updated rom
+                this.loadRom(rom.toBytes(),this.fileName);
                 this.romIsAltered = true; // the rom is now altered
             }
-            return result.status;
+            return status;
+        },
+        // The string tables for a language, with the tables that have no
+        // language (text the code loads directly, the answers of a quiz)
+        getStringTables(language) {
+            if(!rom) {
+                return [];
+            }
+            return rom.strings.tables().filter((table) => table.language === null || table.language === language);
+        },
+        setStringLanguage(language) {
+            this.stringLanguage = language;
+        },
+        // Downloads all string tables as JSON (rom.strings.toJSON() in the library)
+        exportStrings() {
+            if(!rom) {
+                return;
+            }
+            const nameWithoutExtension = this.fileName.replace(/\.[^/.]+$/, "");
+            saveDataAsFile(JSON.stringify(rom.strings, null, 1), nameWithoutExtension + "-strings.json", 'application/json');
         },
         resetWarnings() {
             this.warnings.load = 0;

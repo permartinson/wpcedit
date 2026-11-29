@@ -19,8 +19,8 @@ function someImages(store) {
   const table = 0;
   const index = store.spriteTableMap[table][0];
   return [
-    Uint8Array.from(store.getFullFrameImageAt(0).image),
-    Uint8Array.from(store.getSpriteAt(table, index).image),
+    Uint8Array.from(store.getFullFrameImageAt(0).planes[0]),
+    Uint8Array.from(store.getSpriteAt(table, index).planes[0]),
   ];
 }
 
