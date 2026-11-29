@@ -147,12 +147,15 @@ for (const [id, game] of Object.entries(games)) {
     await viewHasLoaded(page, 'Strings');
     const status = page.getByRole('status');
     await expect(status).toHaveText(/strings in Game$/);
+    // The selects are reached with Tab. How a select is changed from the
+    // keyboard differs between systems (on a Mac, the arrow keys open the
+    // list), so the option is chosen with selectOption once it has focus.
     await tabTo(page, 'Language');
-    await page.keyboard.press('ArrowDown');
+    await page.locator('select[name=language]:focus').selectOption('1');
     await expect(page.locator('select[name=language]')).toHaveValue('1');
     await tabTo(page, 'Table');
-    await page.keyboard.press('ArrowDown');
-    await expect(status).not.toHaveText(/strings in Game$/);
+    await page.locator('select[name=table]:focus').selectOption('menu/0');
+    await expect(status).toHaveText(/strings in Menu$/);
     await tabTo(page, 'Search in all tables');
     await page.keyboard.type('a');
     await expect(status).toHaveText(/found$/);
