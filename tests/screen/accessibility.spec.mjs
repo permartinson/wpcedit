@@ -38,6 +38,8 @@ const knownViolations = {
   'full frame window': [],
   'sprite list': [],
   'sprite window': [],
+  'strings': [],
+  'strings search': [],
   'checksum tool': [],
   'settings': [],
   'unload warning': [],
@@ -107,6 +109,14 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await page.locator('.modal-container .close-area button').click();
   await backToHome(page);
 
+  await openFromHome(page, 'Strings');
+  await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
+  await check(page, 'strings');
+  await page.getByRole('searchbox', { name: 'Search in all tables' }).fill('game');
+  await expect(page.getByRole('status')).toHaveText(/strings? found$/);
+  await check(page, 'strings search');
+  await backToHome(page);
+
   await openFromHome(page, 'Settings');
   await check(page, 'settings');
   await backToHome(page);
@@ -157,4 +167,10 @@ test('views have a page title, move focus to the heading and describe images', a
   await openFromHome(page, 'Sprites and fonts');
   await expect(page).toHaveTitle('Sprites and fonts – WPC Edit');
   await expect(page.locator('.list-item-sprite').first()).toHaveAttribute('aria-label', /^Sprite 0x[0-9A-F]{2}.*, table \d+$/);
+  await backToHome(page);
+
+  await openFromHome(page, 'Strings');
+  await expect(page).toHaveTitle('Strings – WPC Edit');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByRole('columnheader', { name: 'Text' })).toBeVisible();
 });

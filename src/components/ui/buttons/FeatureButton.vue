@@ -75,6 +75,9 @@ export default {
 .sprites {
     background-image: var(--icon-sprites);
 }
+.strings {
+    background-image: var(--icon-strings);
+}
 .settings {
     background-image: var(--icon-settings);
 }

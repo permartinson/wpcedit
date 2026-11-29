@@ -5,7 +5,7 @@ A web app for accessing contents of WPC Pinball ROM files. Built on the WPCEdit.
 
 The app is configured as a PWA, which means it may be used as a desktop app if the browser supports it (see for example https://support.google.com/chrome_webstore/answer/3060053?hl=en).  
 
-This is an updated version of Garrett Lee's original WPC Edit software, now built as a web app instead of the original Windows-only app. The user interface has been completely revised and now offers a complete overview of the DMD graphics. The user does no longer have to step through all frames to get to a specific one. The app also includes a checksum editor.
+This is an updated version of Garrett Lee's original WPC Edit software, now built as a web app instead of the original Windows-only app. The user interface has been completely revised and now offers a complete overview of the DMD graphics. The user does no longer have to step through all frames to get to a specific one. The app also includes a checksum editor, and a list of the game's strings (texts) in every language, with search and export as JSON.
 
 ## Development
 
@@ -49,7 +49,7 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 ## Feature wishlist
 
 - Include a hex editor
-- Include a string table parser
+- Edit strings
 
 ## Known issues
 

@@ -6,6 +6,7 @@ import App from './App.vue';
 import HomeView from './views/HomeView.vue';
 import FullFrameView from './views/FullFrameView.vue';
 import SpritesView from './views/SpritesView.vue';
+import StringsView from './views/StringsView.vue';
 import ChecksumView from './views/ChecksumView.vue';
 import SettingsView from './views/SettingsView.vue';
 import './registerServiceWorker'
@@ -22,6 +23,10 @@ const routes = [
     {
         path: '/wpcedit/sprites',
         component: SpritesView
+    },
+    {
+        path: '/wpcedit/strings',
+        component: StringsView
     },
     {
         path: '/wpcedit/checksum',

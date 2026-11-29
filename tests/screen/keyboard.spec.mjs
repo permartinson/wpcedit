@@ -138,7 +138,30 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Escape');
     await expect(page.locator('[role=dialog]')).toBeHidden();
 
-    // 8. Change the ROM (disable the checksum), then unload it
+    // 8. Strings: change the language and the table, search, export
+    await tabTo(page, 'Back', { key: 'Shift+Tab' });
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Home');
+    await tabTo(page, 'Strings');
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Strings');
+    const status = page.getByRole('status');
+    await expect(status).toHaveText(/strings in Game$/);
+    await tabTo(page, 'Language');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('select[name=language]')).toHaveValue('1');
+    await tabTo(page, 'Table');
+    await page.keyboard.press('ArrowDown');
+    await expect(status).not.toHaveText(/strings in Game$/);
+    await tabTo(page, 'Search in all tables');
+    await page.keyboard.type('a');
+    await expect(status).toHaveText(/found$/);
+    await tabTo(page, 'Export all as JSON');
+    const download = page.waitForEvent('download');
+    await page.keyboard.press('Enter');
+    expect((await download).suggestedFilename()).toMatch(/-strings\.json$/);
+
+    // 9. Change the ROM (disable the checksum), then unload it
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');

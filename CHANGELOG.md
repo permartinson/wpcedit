@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Strings view ("Strings" on the home view): the texts the game shows, as WPCEdit.js 1.1 reads them from the ROM. Pick a language (for the whole ROM) and a table (Game, Menu, Diagnostics, the game's own lists and text in the code); each string has the game's own number where there is one (0x000F, 0x8001, 0xC010), the text, the length and how much fits at its address, and its ROM address. Codes such as `\x0A` are dimmed. A search finds a text in all tables of the language, and "Export all as JSON" downloads every table in every language (`rom.strings.toJSON()`). The view has its own accessibility and keyboard tests.
+
 ### Changed
 - Updated the WPCEdit.js library from 0.7.0 to 1.1.0, and moved the app to its new API: the store loads the ROM with `WPCEdit.load()` and gets the images, fonts and checksum from the `Rom` it returns, instead of the old static API that 1.0 removed. The app looks and works the same; the export facit and the screen facit are unchanged.
 - Updated the WPCEdit.js library from 0.6.0 to 0.7.0. The full frame list now ends at the last real image of the graphics table instead of showing the data after it (for example Fish Tales 806 images instead of 1482, Cactus Canyon 1453 instead of 2000). Bi-color sprites that hold both planes (header byte 0xFF) show their own first plane; before, it was a copy of the second. The export facit changes for 74 such sprites in 9 ROMs, and for the full frame images it picks from the middle and the end of the list, since the list is shorter. The app still uses the old API, which 0.7.0 keeps.
