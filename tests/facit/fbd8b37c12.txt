@@ -1,12 +1,12 @@
 # Full frame images
 fullframe 0: data a96a73459368  bmp 72fb32c6a287  bmp-inverted 50e539eda3b9
 fullframe 1: data 5be08aeb201a  bmp 0e5b32de49c3  bmp-inverted fcabc1a2aa6f
-fullframe 468: data d35b664cea8e  bmp 24c962d9c0e7  bmp-inverted 9ec688c3c0c7
-fullframe 937: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+fullframe 454: data f6596feb2b0f  bmp 7208c27a4788  bmp-inverted 86f1bdc52648
+fullframe 909: data 6d6c016fb3ab  bmp b1cfde350f9b  bmp-inverted e67db90016d0
 
 # Merged images
 merged 0+1: data 5be08aeb201a  bmp 0e5b32de49c3  bmp-inverted fcabc1a2aa6f
-merged 468+469: data 9f17605466d8  bmp af3c6824c656  bmp-inverted 1dec33ac6973
+merged 454+455: data dab467cb2daf  bmp d9c6a119e439  bmp-inverted a75e7df5bfe5
 
 # Sprites (table/index)
 sprite 0/1: data fbc6bc3729b4  bmp 30fe84848fdf  bmp-inverted 69390edb455a
@@ -71,7 +71,7 @@ sprite 29/1: data 584bcd286655  bmp 4325ad56d9a8  bmp-inverted 5bd1ade43b44
 sprite 29/24: data 092cf2b067e3  bmp 1850515d0a0a  bmp-inverted fbca82f2dc24
 sprite 30/1: data 14d417e01e0a  bmp 4210f6725cf4  bmp-inverted 46623ac0adfb
 sprite 30/2: data 14d417e01e0a  bmp 4210f6725cf4  bmp-inverted 46623ac0adfb
-sprite 31/1: data c341c64e1baf  bmp 167c2121088a  bmp-inverted 7f270787d6a9
+sprite 31/1: data bc666fe4483b  bmp ce1d7b015c5a  bmp-inverted d6d953f1d205
 sprite 31/10: data 626ccc1cedb7  bmp 0bc8136b32fa  bmp-inverted 5a73086d24d5
 sprite 32/1: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 32/90: data 5cea07519062  bmp b22d56950494  bmp-inverted b2a38937d3e1
@@ -79,18 +79,18 @@ sprite 33/1: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 33/90: data 5374570a8f04  bmp a16dfb18ea09  bmp-inverted e3cbec94c8da
 sprite 34/44: data 71dc1137e549  bmp 3c04a1d24aef  bmp-inverted ecfcecb52ea1
 sprite 34/57: data ee7ec21569f8  bmp b1dd9867b78e  bmp-inverted 7b37077aa686
-sprite 35/1: data 1d6a51efe75f  bmp d6ee88d5d97b  bmp-inverted 123dc98831de
+sprite 35/1: data 1fdca94ef39b  bmp c899e57cf696  bmp-inverted 088fad797578
 sprite 35/22: data d6a4be8200f4  bmp 010dce4d9168  bmp-inverted c4925a2896ec
-sprite 36/1: data bde8cfdfc979  bmp 015da45f7f03  bmp-inverted 610f653e4ec0
+sprite 36/1: data 1118844edba3  bmp 6aa611410125  bmp-inverted 5a3ce96b76fa
 sprite 36/22: data a98cab9e348b  bmp ccd283398931  bmp-inverted d2d8804a11d3
-sprite 37/1: data 6e75f64f63a3  bmp 0d38132083cd  bmp-inverted 68ee070cce80
+sprite 37/1: data 12455cd748fe  bmp 85a261f498dd  bmp-inverted d62c56f76f13
 sprite 37/2: data 4cff2cd9273d  bmp b706e91f76bf  bmp-inverted 6a57f5076813
-sprite 38/1: data d1085c6e1199  bmp f729262196d7  bmp-inverted 60e666f2a099
-sprite 38/10: data 820ccae30abc  bmp 5655ae955d16  bmp-inverted 99d8a197e535
-sprite 39/1: data 47f54a826b24  bmp be688effa0e7  bmp-inverted a0ca310d8c74
+sprite 38/1: data 7c25e1d922f5  bmp 28a328ab8cd6  bmp-inverted 6820b295c92b
+sprite 38/10: data d20e69116d24  bmp e7f7fd2b87ac  bmp-inverted 9f3784542dce
+sprite 39/1: data 1c600d5e9fe8  bmp 2249caa906f3  bmp-inverted feda9c44af5f
 sprite 39/6: data f924e7cd4982  bmp 8ec54071ecce  bmp-inverted eedba3f9cfcc
 sprite 40/1: data 4f7bbb07ee0f  bmp c7dd8379d822  bmp-inverted cc2c293ca60b
-sprite 40/3: data ab28074d0e80  bmp 15224f58118b  bmp-inverted 55b80fe1055b
+sprite 40/3: data b82a6f759625  bmp 9663cf3deae6  bmp-inverted 7785b245c77c
 sprite 41/32: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 41/124: data 45a3caa4ce63  bmp abed28702f92  bmp-inverted 3d38c164902a
 sprite 42/32: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
@@ -101,16 +101,16 @@ sprite 44/1: data 0ce27153c1f0  bmp c2e6c3d54358  bmp-inverted 8e9f2d1dbe7c
 sprite 44/40: data fdd4e86c84c8  bmp 50ae5e3fd1c5  bmp-inverted 3446681710e6
 sprite 45/32: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a
 sprite 45/90: data 392e096ec619  bmp 3d1203d5b9c9  bmp-inverted e95717d9050d
-sprite 46/1: data 269e0ba28b4e  bmp 8e57bef77fe8  bmp-inverted 6782ef86442a
-sprite 46/2: data 269e0ba28b4e  bmp 8e57bef77fe8  bmp-inverted 6782ef86442a
+sprite 46/1: data d85086da11d5  bmp 3f705a09a4cd  bmp-inverted d295936bf434
+sprite 46/2: data d85086da11d5  bmp 3f705a09a4cd  bmp-inverted d295936bf434
 sprite 47/1: data c182c74c0c10  bmp c74a2bc5c71c  bmp-inverted 5eac9f235d02
 sprite 47/14: data 64b068469d8d  bmp 86ecb92aed1c  bmp-inverted 5a5382adfaf0
-sprite 48/1: data 216b672193e7  bmp c20b6d2d21c0  bmp-inverted 656aac772eb2
+sprite 48/1: data db16100960fa  bmp b01c9c3c926c  bmp-inverted 4829c7b0b393
 sprite 48/32: data 4e05e7c70b82  bmp 6f297d433b29  bmp-inverted 8efcc8cfc726
-sprite 49/1: data 475b9a267844  bmp a1ab4ae16ed9  bmp-inverted 7e763f3f19ce
+sprite 49/1: data 84cc85b321ac  bmp 523dc4c01994  bmp-inverted f6fcafda671b
 sprite 49/10: data a4d342fb0b5c  bmp 463da7e8fe66  bmp-inverted 33c804408d62
-sprite 50/1: data 24cfbcd3f2c3  bmp a2492ec42f86  bmp-inverted ff7545f6495f
-sprite 50/2: data 24cfbcd3f2c3  bmp a2492ec42f86  bmp-inverted ff7545f6495f
+sprite 50/1: data 795eed3ad812  bmp 5a1fb4c7230e  bmp-inverted c9f6a381b0a5
+sprite 50/2: data 795eed3ad812  bmp 5a1fb4c7230e  bmp-inverted c9f6a381b0a5
 sprite 51/1: data aa00b1a44e82  bmp 7182c85c8dc8  bmp-inverted ba0367ea5716
 sprite 51/14: data 89780aff505a  bmp 39311921862b  bmp-inverted f17cd527e371
 sprite 52/1: data 84637b118728  bmp 1a27d2959f47  bmp-inverted 87ff32fe2ec6
@@ -127,7 +127,7 @@ sprite 57/1: data 155d0cf5aed8  bmp 6942de6122c9  bmp-inverted bb7d79253d86
 sprite 57/24: data 343d459c2393  bmp 8e292c10f360  bmp-inverted a7ae6718289d
 sprite 58/1: data 35f5115bb806  bmp 072e7ca43385  bmp-inverted e364e3bb0287
 sprite 58/24: data da93e59a00cd  bmp d36f955dac1b  bmp-inverted 01ea60dc4158
-sprite 59/1: data dd88402196e5  bmp 3219104260bc  bmp-inverted 7a737835988e
+sprite 59/1: data 2bb9a2437d57  bmp d488524e9ac9  bmp-inverted d65c72366f22
 sprite 59/18: data fd457a323b96  bmp b5efa01e0977  bmp-inverted 318f12423bd0
 sprite 60/1: data 44cddfc6401a  bmp 8c8477978631  bmp-inverted 68843e8ebe5d
 sprite 60/16: data acb073a82b2a  bmp 30fe84848fdf  bmp-inverted 69390edb455a

@@ -1,12 +1,12 @@
 # Full frame images
 fullframe 0: data a96a73459368  bmp 72fb32c6a287  bmp-inverted 50e539eda3b9
 fullframe 1: data 5be08aeb201a  bmp 0e5b32de49c3  bmp-inverted fcabc1a2aa6f
-fullframe 999: data 34abe96e8a54  bmp 14e8ade083a3  bmp-inverted cd82d8555cc3
-fullframe 1999: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+fullframe 726: data e6038d859455  bmp f1fb9627a501  bmp-inverted 13ebd7ed874b
+fullframe 1452: data b48e32e108e7  bmp b3dd81995aae  bmp-inverted e5ece43e6247
 
 # Merged images
 merged 0+1: data 5be08aeb201a  bmp 0e5b32de49c3  bmp-inverted fcabc1a2aa6f
-merged 999+1000: data d8b5e7d61bdf  bmp a00bc9524dc3  bmp-inverted 0ed99980b9ba
+merged 726+727: data cef6510ee695  bmp 219d8f7117c2  bmp-inverted e71d3d1d2f82
 
 # Sprites (table/index)
 sprite 0/1: data fbc6bc3729b4  bmp 30fe84848fdf  bmp-inverted 69390edb455a
