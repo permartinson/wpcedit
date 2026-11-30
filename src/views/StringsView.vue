@@ -18,6 +18,13 @@
                         </div>
                     </div>
 
+                    <div class="edit-controls">
+                        <p class="label-md change-count">{{ changeCount }} {{ changeCount == 1 ? 'change' : 'changes' }}</p>
+                        <StandardButton size="small" @click="undo" :disabled="changeCount == 0">Undo</StandardButton>
+                        <StandardButton size="small" @click="revertAll" :disabled="changeCount == 0">Revert all</StandardButton>
+                        <CheckBox label="Show only changed" :checked="onlyChanged" @change="setOnlyChanged"></CheckBox>
+                    </div>
+
                     <p class="label-md status" role="status">{{ statusText }}</p>
 
                     <table class="string-table">
@@ -27,22 +34,25 @@
                                 <th scope="col" class="label-sm">Text</th>
                                 <th scope="col" class="label-sm num">Length</th>
                                 <th scope="col" class="label-sm num">Address</th>
+                                <th scope="col" class="label-sm"><span class="visually-hidden">Edit</span></th>
                             </tr>
                         </thead>
                         <tbody v-for="group in shownGroups" :key="group.key">
                             <tr class="group-header">
-                                <th scope="rowgroup" colspan="4" class="label-md">{{ group.name }} <span class="group-count">{{ group.count }} {{ group.count == 1 ? 'string' : 'strings' }}<template v-if="group.address">, table at {{ group.address }}</template></span></th>
+                                <th scope="rowgroup" colspan="5" class="label-md">{{ group.name }} <span class="group-count">{{ group.count }} {{ group.count == 1 ? 'string' : 'strings' }}<template v-if="group.address">, table at {{ group.address }}</template></span></th>
                             </tr>
-                            <tr v-for="row in group.rows" :key="row.key">
+                            <tr v-for="row in group.rows" :key="row.key" :class="{ changed: row.changed }">
                                 <td class="body-sm mono">{{ row.number }}</td>
-                                <td class="body-sm mono text"><StringText :text="row.text"></StringText><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span></td>
+                                <td class="body-sm mono text"><span v-if="row.changed" class="changed-mark">Changed<span class="visually-hidden">:</span></span> <StringText :text="row.text"></StringText><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span></td>
                                 <td class="body-sm num">{{ row.length }} / {{ row.maxLength }}</td>
                                 <td class="body-sm mono num">{{ row.address }}</td>
+                                <td class="edit-cell"><MinimalButton size="small" :aria-label="`Edit string ${row.number}`" @click="openEdit(row)">Edit</MinimalButton></td>
                             </tr>
                         </tbody>
                     </table>
                     <div ref="more" class="more" v-if="shownRows < stringCount"></div>
                 </template>
+                <EditStringDialog :show="editing !== null" :string="editing" @close="closeEdit"></EditStringDialog>
             </div>
         </div>
     </div>
@@ -53,6 +63,9 @@
     import TextInput from '../components/ui/inputs/TextInput.vue';
     import StandardButton from '../components/ui/buttons/StandardButton.vue';
     import StringText from '../components/ui/strings/StringText.vue';
+    import MinimalButton from '../components/ui/buttons/MinimalButton.vue';
+    import CheckBox from '../components/ui/CheckBox.vue';
+    import EditStringDialog from '../components/ui/modals/EditStringDialog.vue';
     import store from "../stores/store.js";
     import { ref } from 'vue';
     import { storeToRefs } from 'pinia';
@@ -74,15 +87,21 @@
         SelectInput,
         TextInput,
         StandardButton,
-        StringText
+        StringText,
+        MinimalButton,
+        CheckBox,
+        EditStringDialog
       },
       data() {
         return {
-          query: ''
+          query: '',
+          onlyChanged: false,
+          // { key, table, entry } of the string in the edit window, or null
+          editing: null
         }
       },
       setup() {
-        const { stringLanguages, stringLanguage } = storeToRefs(MainStore);
+        const { stringLanguages, stringLanguage, romRevision, changes } = storeToRefs(MainStore);
         const shownRows = ref(rowsAtATime);
         const more = ref(null);
         useIntersectionObserver(more, ([entry]) => {
@@ -90,7 +109,7 @@
             shownRows.value += rowsAtATime;
           }
         }, { rootMargin: '400px' });
-        return { stringLanguages, stringLanguage, shownRows, more };
+        return { stringLanguages, stringLanguage, romRevision, changes, shownRows, more };
       },
       beforeRouteEnter() {
         MainStore.setViewTitle("Strings");
@@ -98,7 +117,14 @@
       },
       computed: {
         tables() {
-          return MainStore.getStringTables(this.stringLanguage);
+          // romRevision: read the strings again after every change
+          return this.romRevision >= 0 ? MainStore.getStringTables(this.stringLanguage) : [];
+        },
+        changeCount() {
+          return this.changes.length;
+        },
+        changedKeys() {
+          return this.romRevision >= 0 ? MainStore.changedKeys() : new Set();
         },
         isSearching() {
           return this.query.trim() !== '';
@@ -114,8 +140,12 @@
         // only those that match the search
         groups() {
           const hits = this.isSearching ? searchStrings(this.tables, this.query) : null;
+          const changed = this.changedKeys;
           return this.tables.map((table, index) => {
-            const entries = hits ? hits.filter((hit) => hit.table === table).map((hit) => hit.entry) : table.entries;
+            let entries = hits ? hits.filter((hit) => hit.table === table).map((hit) => hit.entry) : table.entries;
+            if (this.onlyChanged) {
+              entries = entries.filter((entry) => changed.has(MainStore.stringKey(entry)));
+            }
             return {
               key: tableKey(table),
               name: tableHeading(table, index + 1),
@@ -123,6 +153,10 @@
               count: entries.length,
               rows: entries.map((entry) => ({
                 key: entry.index,
+                stringKey: MainStore.stringKey(entry),
+                changed: changed.has(MainStore.stringKey(entry)),
+                table,
+                entry,
                 number: stringNumber(table, entry),
                 text: entry.text,
                 length: entry.length,
@@ -153,7 +187,7 @@
           const count = this.stringCount;
           const strings = count === 1 ? 'string' : 'strings';
           const tables = this.groups.length === 1 ? 'table' : 'tables';
-          if (this.isSearching) {
+          if (this.isSearching || this.onlyChanged) {
             return `${count} ${strings} found in ${this.groups.length} ${tables}`;
           }
           return `${count} ${strings} in ${this.groups.length} ${tables}`;
@@ -165,6 +199,9 @@
           this.shownRows = rowsAtATime;
         },
         query() {
+          this.shownRows = rowsAtATime;
+        },
+        onlyChanged() {
           this.shownRows = rowsAtATime;
         }
       },
@@ -181,6 +218,21 @@
         },
         exportStrings() {
           MainStore.exportStrings();
+        },
+        openEdit(row) {
+          this.editing = { key: row.stringKey, table: row.table, entry: row.entry };
+        },
+        closeEdit() {
+          this.editing = null;
+        },
+        undo() {
+          MainStore.undo();
+        },
+        revertAll() {
+          MainStore.revertAll();
+        },
+        setOnlyChanged(state) {
+          this.onlyChanged = state;
         }
       }
     }
@@ -255,5 +307,41 @@
 }
 .more {
     height: 1px;
+}
+.edit-controls {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+.change-count {
+    min-width: 9rem;
+}
+.edit-cell {
+    white-space: nowrap;
+}
+.changed td {
+    background: var(--grey3);
+}
+.changed-mark {
+    display: inline-block;
+    font-family: 'Inria Sans', sans-serif;
+    font-size: var(--text-xs, 1.1rem);
+    font-weight: 700;
+    color: var(--grey1);
+    background: var(--accent);
+    border-radius: var(--radius-xs);
+    padding: 0 var(--space-xs);
+    margin-right: var(--space-xs);
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 </style>

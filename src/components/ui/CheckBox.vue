@@ -8,6 +8,8 @@
 <script>
 export default {
   name: 'CheckBox',
+  // Declared, so that the input's own change event doesn't also reach the parent
+  emits: ['change'],
   props: {
     label: String,
     checked: Boolean

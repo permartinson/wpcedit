@@ -139,6 +139,59 @@ describe('changing strings', () => {
       expect(store.romIsAltered).toBe(false);
     });
 
+    it('gives the other strings that share a place, and moves them all to a longer text', () => {
+      // A string that other strings share (untranslated texts point to the
+      // English one)
+      let shared = null;
+      for (const table of store.getStringTables(0)) {
+        for (const entry of table.entries) {
+          const key = store.stringKey(entry);
+          if (!shared && entry.length >= 4 && store.stringUsages(key).length > 0) {
+            shared = { key, entry };
+          }
+        }
+      }
+      if (shared === null) {
+        return;
+      }
+      const usages = store.stringUsages(shared.key);
+      expect(usages.every((usage) => usage.key !== shared.key && usage.entry.address === shared.entry.address)).toBe(true);
+      const text = shared.entry.text + ' MORE';
+      const result = store.addString(shared.key, text, usages.map((usage) => usage.key));
+      if (result.error) {
+        expect(result.msg).toMatch(/free space/);
+        expect(store.changes).toHaveLength(0);
+        return;
+      }
+      expect(store.changes).toHaveLength(1);
+      expect(textOf(store, shared.key)).toBe(text);
+      for (const usage of usages) {
+        expect(store.changedKeys().has(usage.key)).toBe(true);
+      }
+      store.undo();
+      expect(textOf(store, shared.key)).toBe(shared.entry.text);
+      expect(saved(store, 'leave')).toEqual(data);
+    });
+
+    it('knows the characters of the game, and the free space of a page', () => {
+      const characters = store.stringCharacters();
+      expect(characters.has('A')).toBe(true);
+      expect(characters.has('Å')).toBe(false);
+      const entry = gameTable(store).entries[0];
+      const key = store.stringKey(entry);
+      expect(store.stringPageFree(key)).toBeGreaterThanOrEqual(0);
+      expect(store.stringPageMarked(key)).toBe(false);
+    });
+
+    it('takes back every step of a change that fails halfway', () => {
+      const entry = gameTable(store).entries.find((e) => e.length >= 2);
+      const key = store.stringKey(entry);
+      const result = store.addString(key, entry.text + ' X', ['no/such/string']);
+      expect(result.error).toBe(true);
+      expect(store.changes).toHaveLength(0);
+      expect(saved(store, 'leave')).toEqual(data);
+    });
+
     it('saves with the checksum updated, disabled or left, on a copy', () => {
       const entry = gameTable(store).entries.find((e) => e.length >= 4);
       const key = store.stringKey(entry);

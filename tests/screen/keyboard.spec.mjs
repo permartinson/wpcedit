@@ -166,6 +166,19 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Enter');
     expect((await download).suggestedFilename()).toMatch(/-strings\.json$/);
 
+    // Edit a string: the window opens with focus in the text field, Esc
+    // closes it and focus goes back to the button
+    await tabTo(page, /^Edit string /);
+    const editButton = await focusedName(page);
+    await page.keyboard.press('Enter');
+    const editDialog = page.getByRole('dialog', { name: /^Edit .*string/ });
+    await expect(editDialog).toBeVisible();
+    await expect(editDialog.getByRole('textbox', { name: 'New text' })).toBeFocused();
+    await focusStaysInWindow(page);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    expect(await focusedName(page)).toBe(editButton);
+
     // 9. Change the ROM (disable the checksum), save it, then unload it
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');

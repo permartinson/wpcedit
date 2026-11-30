@@ -99,4 +99,59 @@ function searchStrings(tables, query) {
     return hits;
 }
 
-export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings };
+// The number of bytes the text becomes (\xNN and \\ are one byte
+// each), or null if it has an escape that isn't finished
+function textByteLength(text) {
+    let length = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '\\') {
+            if (text[i + 1] === '\\') {
+                i++;
+            } else if (text[i + 1] === 'x' && /^[0-9A-F]{2}$/i.test(text.slice(i + 2, i + 4))) {
+                i += 3;
+            } else {
+                return null;
+            }
+        }
+        length++;
+    }
+    return length;
+}
+
+// Keeps only what the game can show: the characters in `characters` (the
+// ones the game's own strings use), \xNN codes and \\. Lower case letters
+// become upper case when the game has none. A backslash at the end is
+// kept, since a code may be being typed. Returns { text, removed }.
+function cleanText(text, characters) {
+    const hasLowerCase = [...characters].some((c) => c >= 'a' && c <= 'z');
+    let clean = '';
+    let removed = 0;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '\\') {
+            const rest = text.slice(i + 1);
+            const code = /^[xX]([0-9A-Fa-f]{0,2})/.exec(rest);
+            if (rest.startsWith('\\')) {
+                clean += '\\\\';
+                i++;
+            } else if (code) {
+                clean += '\\x' + code[1].toUpperCase();
+                i += code[0].length;
+            } else if (rest === '') {
+                clean += c;
+            } else {
+                removed++;
+            }
+            continue;
+        }
+        const shown = hasLowerCase ? c : c.toUpperCase();
+        if (characters.has(shown)) {
+            clean += shown;
+        } else {
+            removed++;
+        }
+    }
+    return { text: clean, removed };
+}
+
+export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, cleanText };

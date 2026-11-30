@@ -25,6 +25,11 @@ export default {
 </script>
 
 <style scoped>
+.std-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+}
 .std-btn {
     font-family: inherit;
     transition: var(--hover-anim);

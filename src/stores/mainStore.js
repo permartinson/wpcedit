@@ -17,6 +17,7 @@ let rom = null;
 // string is changed or moved, so a key always finds the same string, also
 // a `code` string whose key has its address in it.
 let pointerByKey = new Map();
+let keyByPointer = new Map();
 
 // The changes, in a form that can be saved: { type: 'edit', key, text }
 // writes the text where the string is (every string that shares the place
@@ -35,13 +36,27 @@ function findString(key) {
     throw new Error(`There is no string ${key} in this ROM.`);
 }
 
+function pointerKey(pointer) {
+    return keyByPointer.get(pointer) ?? null;
+}
+
+// The characters the game's own strings use (0x20-0x7E), as the ROM was
+// loaded, and whether it has lower case letters
+let romCharacters = new Set();
+
 function applyChange(change) {
     const entry = findString(change.key);
     if (change.type === 'edit') {
         rom.strings.edit(entry, change.text);
     } else if (change.type === 'add') {
+        // `also`: other strings that move to the new text with this one
+        const also = change.also ?? [];
+        also.forEach(findString); // all must exist before anything changes
         const address = rom.strings.add(change.text, Math.floor(entry.address / 0x4000));
         rom.strings.move(entry, address);
+        for (const other of also) {
+            rom.strings.move(findString(other), address);
+        }
     } else if (change.type === 'move') {
         rom.strings.move(entry, findString(change.to).address);
     } else {
@@ -159,6 +174,17 @@ export const useMainStore = defineStore('mainStore', {
                     pointerByKey.set(rom.strings.key(table, entry), entry.pointerAddress);
                 }
             }
+            keyByPointer = new Map([...pointerByKey].map(([key, pointer]) => [pointer, key]));
+            romCharacters = new Set();
+            for (const table of rom.strings.tables()) {
+                for (const entry of table.entries) {
+                    for (const byte of entry.bytes) {
+                        if (byte >= 0x20 && byte < 0x7f) {
+                            romCharacters.add(String.fromCharCode(byte));
+                        }
+                    }
+                }
+            }
             this.changes = [];
             this.checksumChoice = edits?.checksumChoice ?? null;
             const failed = this.replay(edits?.changes ?? []);
@@ -213,6 +239,14 @@ export const useMainStore = defineStore('mainStore', {
             try {
                 applyChange(change);
             } catch (error) {
+                // A change of several steps may have done some of them:
+                // build the working copy again from the list
+                if (rom.isModified) {
+                    const changes = this.changes;
+                    rom.revert();
+                    this.changes = [];
+                    this.replay(changes);
+                }
                 return { error: true, msg: error.message };
             }
             this.changes.push(change);
@@ -226,9 +260,36 @@ export const useMainStore = defineStore('mainStore', {
         },
         // Writes the text in free space in the string's page and points only
         // this string to it, for a longer text or to change one of several
-        // strings that share a place.
-        addString(key, text) {
-            return this.change({ type: 'add', key, text });
+        // strings that share a place. `also`: keys of other strings to point
+        // to the new text too, in the same change.
+        addString(key, text, also = []) {
+            return this.change(also.length > 0 ? { type: 'add', key, text, also } : { type: 'add', key, text });
+        },
+        // The characters the game's strings use, for the edit dialog
+        stringCharacters() {
+            return new Set(romCharacters);
+        },
+        // The other strings that share the place of a string (an edit
+        // changes them too), as [{ key, table, entry }]
+        stringUsages(key) {
+            if (!rom) {
+                return [];
+            }
+            return rom.strings.usages(findString(key))
+                .map((usage) => ({ key: pointerKey(usage.entry.pointerAddress), table: usage.table, entry: usage.entry }))
+                .filter((usage) => usage.key !== key);
+        },
+        // How many bytes are free in the page of a string, for add()
+        stringPageFree(key) {
+            if (!rom) {
+                return 0;
+            }
+            const page = Math.floor(findString(key).address / 0x4000);
+            return rom.space.summary().pages[page]?.free ?? 0;
+        },
+        // Whether add() would write the 8-byte marker first in the page
+        stringPageMarked(key) {
+            return rom ? rom.space.marker(Math.floor(findString(key).address / 0x4000)) >= 0 : false;
         },
         // Points a string to the place of another string (key `to`).
         moveString(key, to) {
@@ -259,12 +320,7 @@ export const useMainStore = defineStore('mainStore', {
         // The key of a string (as in the JSON export), from the ROM as it was
         // loaded, so that it stays the same when the string is changed.
         stringKey(entry) {
-            for (const [key, pointer] of pointerByKey) {
-                if (pointer === entry.pointerAddress) {
-                    return key;
-                }
-            }
-            return null;
+            return pointerKey(entry.pointerAddress);
         },
         // The keys of the strings that the changes have changed: each
         // change's own string, and for an edit every string that shares it.
@@ -273,12 +329,14 @@ export const useMainStore = defineStore('mainStore', {
             if (!rom) {
                 return keys;
             }
-            const keyByPointer = new Map([...pointerByKey].map(([key, pointer]) => [pointer, key]));
             for (const change of this.changes) {
                 keys.add(change.key);
+                for (const other of change.also ?? []) {
+                    keys.add(other);
+                }
                 if (change.type === 'edit') {
                     for (const usage of rom.strings.usages(findString(change.key))) {
-                        keys.add(keyByPointer.get(usage.entry.pointerAddress));
+                        keys.add(pointerKey(usage.entry.pointerAddress));
                     }
                 }
             }
@@ -287,6 +345,7 @@ export const useMainStore = defineStore('mainStore', {
         unloadRom() {
             rom = null;
             pointerByKey = new Map();
+            keyByPointer = new Map();
             this.changes = [];
             this.checksumChoice = null;
             set('romEdits',null);
