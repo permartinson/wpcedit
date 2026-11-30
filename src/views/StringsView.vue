@@ -34,19 +34,17 @@
                                 <th scope="col" class="label-sm">Text</th>
                                 <th scope="col" class="label-sm num">Length</th>
                                 <th scope="col" class="label-sm num">Address</th>
-                                <th scope="col" class="label-sm"><span class="visually-hidden">Edit</span></th>
                             </tr>
                         </thead>
                         <tbody v-for="group in shownGroups" :key="group.key">
                             <tr class="group-header">
-                                <th scope="rowgroup" colspan="5" class="label-md">{{ group.name }} <span class="group-count">{{ group.count }} {{ group.count == 1 ? 'string' : 'strings' }}<template v-if="group.address">, table at {{ group.address }}</template></span></th>
+                                <th scope="rowgroup" colspan="4" class="label-md">{{ group.name }} <span class="group-count">{{ group.count }} {{ group.count == 1 ? 'string' : 'strings' }}<template v-if="group.address">, table at {{ group.address }}</template></span></th>
                             </tr>
                             <tr v-for="row in group.rows" :key="row.key" :class="{ changed: row.changed }">
                                 <td class="body-sm mono">{{ row.number }}</td>
-                                <td class="body-sm mono text"><span v-if="row.changed" class="changed-mark">Changed<span class="visually-hidden">:</span></span> <StringText :text="row.text"></StringText><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span></td>
+                                <td class="body-sm mono text"><span v-if="row.changed" class="changed-mark">Changed<span class="visually-hidden">:</span></span> <button type="button" class="string-btn" @click="openEdit(row)"><span class="visually-hidden">Edit string {{ row.number }}: </span><StringText :text="row.text"></StringText></button><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span></td>
                                 <td class="body-sm num">{{ row.length }} / {{ row.maxLength }}</td>
                                 <td class="body-sm mono num">{{ row.address }}</td>
-                                <td class="edit-cell"><MinimalButton size="small" :aria-label="`Edit string ${row.number}`" @click="openEdit(row)">Edit</MinimalButton></td>
                             </tr>
                         </tbody>
                     </table>
@@ -63,7 +61,6 @@
     import TextInput from '../components/ui/inputs/TextInput.vue';
     import StandardButton from '../components/ui/buttons/StandardButton.vue';
     import StringText from '../components/ui/strings/StringText.vue';
-    import MinimalButton from '../components/ui/buttons/MinimalButton.vue';
     import CheckBox from '../components/ui/CheckBox.vue';
     import EditStringDialog from '../components/ui/modals/EditStringDialog.vue';
     import store from "../stores/store.js";
@@ -88,7 +85,6 @@
         TextInput,
         StandardButton,
         StringText,
-        MinimalButton,
         CheckBox,
         EditStringDialog
       },
@@ -319,8 +315,30 @@
 .change-count {
     min-width: 9rem;
 }
-.edit-cell {
-    white-space: nowrap;
+/* The text is the button that opens the edit window */
+.string-btn {
+    display: inline-block;
+    min-width: 4rem;
+    min-height: 2.4rem;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--grey7);
+    text-underline-offset: 0.3rem;
+    word-break: break-all;
+}
+.string-btn:hover {
+    text-decoration-color: var(--accent);
+}
+.string-btn:focus-visible {
+    outline: 0.2rem solid var(--accent);
+    outline-offset: 0.2rem;
 }
 .changed td {
     background: var(--grey3);

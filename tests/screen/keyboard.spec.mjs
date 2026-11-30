@@ -171,9 +171,9 @@ for (const [id, game] of Object.entries(games)) {
     await tabTo(page, /^Edit string /);
     const editButton = await focusedName(page);
     await page.keyboard.press('Enter');
-    const editDialog = page.getByRole('dialog', { name: /^Edit .*string/ });
+    const editDialog = page.getByRole('dialog', { name: /^Edit string/ });
     await expect(editDialog).toBeVisible();
-    await expect(editDialog.getByRole('textbox', { name: 'New text' })).toBeFocused();
+    await expect(editDialog.locator('input[type=text]:focus')).toHaveCount(1);
     await focusStaysInWindow(page);
     await page.keyboard.press('Escape');
     await expect(editDialog).toBeHidden();

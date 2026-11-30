@@ -183,6 +183,56 @@ describe('changing strings', () => {
       expect(store.stringPageMarked(key)).toBe(false);
     });
 
+    it('gives the same string in every language, and changes them together or apart', () => {
+      const english = gameTable(store, 0);
+      const languages = store.stringLanguages;
+      const entry = english.entries.find((e) => e.length >= 4);
+      const rows = store.stringInLanguages(store.stringKey(entry));
+      expect(rows.map((row) => row.language)).toEqual(Array.from({ length: languages }, (_, i) => i));
+      expect(rows[0].entry).toBe(entry);
+      if (languages < 2) {
+        return;
+      }
+      // An untranslated German text that shows the English one
+      const shared = english.entries.find((e) => e.length >= 4 && store.stringInLanguages(store.stringKey(e))[1]?.entry.address === e.address);
+      if (!shared) {
+        return;
+      }
+      const [en, de] = store.stringInLanguages(store.stringKey(shared));
+      // All that share it get the same text: one edit in place
+      const all = [en.key, ...store.stringUsages(en.key).map((usage) => usage.key)].map((key) => [key, 'OK']);
+      expect(store.stringsSpace(all)).toEqual([]);
+      expect(store.editStrings(all)).toEqual({ error: false, msg: '' });
+      expect(store.changes).toEqual([{ type: 'edit', key: en.key, text: 'OK' }]);
+      expect(textOf(store, de.key)).toBe('OK');
+      store.undo();
+      // Only the English one: it gets its own text in free space
+      const page = Math.floor(shared.address / 0x4000);
+      const space = store.stringsSpace([[en.key, 'OK'], [de.key, shared.text]]);
+      expect(space.map((s) => s.page)).toEqual([page]);
+      expect(space[0].bytes).toBe(3 + (store.stringPageMarked(en.key) ? 0 : 8));
+      if (space[0].bytes > space[0].free) {
+        expect(store.editStrings([[en.key, 'OK'], [de.key, shared.text]]).error).toBe(true);
+        expect(store.changes).toEqual([]);
+        return;
+      }
+      expect(store.editStrings([[en.key, 'OK'], [de.key, shared.text]])).toEqual({ error: false, msg: '' });
+      expect(textOf(store, en.key)).toBe('OK');
+      expect(textOf(store, de.key)).toBe(shared.text);
+      // Different texts for both: one goes in place, the other to free space,
+      // as one change that one Undo takes back
+      store.undo();
+      expect(store.editStrings([[en.key, 'OK'], [de.key, 'JA']])).toEqual({ error: false, msg: '' });
+      expect(store.changes).toHaveLength(1);
+      expect(store.changes[0].type).toBe('group');
+      expect(textOf(store, en.key)).toBe('OK');
+      expect(textOf(store, de.key)).toBe('JA');
+      expect(store.changedKeys().has(en.key) && store.changedKeys().has(de.key)).toBe(true);
+      store.undo();
+      expect(store.changes).toEqual([]);
+      expect(textOf(store, de.key)).toBe(shared.text);
+    });
+
     it('takes back every step of a change that fails halfway', () => {
       const entry = gameTable(store).entries.find((e) => e.length >= 2);
       const key = store.stringKey(entry);

@@ -36,7 +36,7 @@ describe('export helpers', () => {
 });
 
 describe('text for the edit window', async () => {
-  const { cleanText, textByteLength } = await import('../src/helpers/strings.js');
+  const { checkText, textByteLength } = await import('../src/helpers/strings.js');
   const upper = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789!.,'.split(''));
 
   it('counts \\xNN and \\\\ as one byte', () => {
@@ -47,13 +47,15 @@ describe('text for the edit window', async () => {
     expect(textByteLength('ABC\\')).toBeNull();
   });
 
-  it('keeps only what the game can show, in upper case when it has no lower case', () => {
-    expect(cleanText('Game over!', upper)).toEqual({ text: 'GAME OVER!', removed: 0 });
-    expect(cleanText('SPÄLET ÅR', upper)).toEqual({ text: 'SPLET R', removed: 2 });
-    expect(cleanText('A\\x0ab', upper)).toEqual({ text: 'A\\x0AB', removed: 0 });
-    expect(cleanText('500\\\\000', upper)).toEqual({ text: '500\\\\000', removed: 0 });
-    expect(cleanText('AB\\', upper)).toEqual({ text: 'AB\\', removed: 0 });
-    expect(cleanText('A\\QB', upper)).toEqual({ text: 'AQB', removed: 1 });
-    expect(cleanText('Game', new Set([...upper, 'a', 'm', 'e']))).toEqual({ text: 'Game', removed: 0 });
+  it('makes upper case when the game has no lower case, and finds what the game cannot show', () => {
+    expect(checkText('Game over!', upper)).toEqual({ text: 'GAME OVER!', invalid: [] });
+    expect(checkText('SPÄLET ÅR Ä', upper)).toEqual({ text: 'SPÄLET ÅR Ä', invalid: ['Ä', 'Å'] });
+    expect(checkText('A\\x0ab', upper)).toEqual({ text: 'A\\x0AB', invalid: [] });
+    expect(checkText('500\\\\000', upper)).toEqual({ text: '500\\\\000', invalid: [] });
+    expect(checkText('AB\\', upper)).toEqual({ text: 'AB\\', invalid: [] });
+    expect(checkText('A\\QB', upper)).toEqual({ text: 'A\\QB', invalid: ['\\'] });
+    expect(checkText('Game', new Set([...upper, 'a', 'm', 'e']))).toEqual({ text: 'Game', invalid: [] });
+    // With no characters known, all of 0x20-0x7E is allowed
+    expect(checkText('Any text ~', new Set())).toEqual({ text: 'Any text ~', invalid: [] });
   });
 });

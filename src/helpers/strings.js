@@ -118,40 +118,45 @@ function textByteLength(text) {
     return length;
 }
 
-// Keeps only what the game can show: the characters in `characters` (the
-// ones the game's own strings use), \xNN codes and \\. Lower case letters
-// become upper case when the game has none. A backslash at the end is
-// kept, since a code may be being typed. Returns { text, removed }.
-function cleanText(text, characters) {
-    const hasLowerCase = [...characters].some((c) => c >= 'a' && c <= 'z');
-    let clean = '';
-    let removed = 0;
+// Checks a text that is typed or pasted against the characters the game's
+// own strings use. Lower case letters become upper case when the game has
+// none. Codes (\xNN and \\) are kept. Returns { text, invalid }: the text,
+// and the characters in it the game can't show (a lone backslash too),
+// which are left in the text so that nothing the user wrote disappears.
+// With no characters known, every character from 0x20 to 0x7E is allowed.
+function checkText(text, characters) {
+    const allowed = characters.size > 0
+        ? characters
+        : new Set(Array.from({ length: 0x5f }, (_, i) => String.fromCharCode(0x20 + i)));
+    const hasLowerCase = [...allowed].some((c) => c >= 'a' && c <= 'z');
+    let checked = '';
+    const invalid = [];
     for (let i = 0; i < text.length; i++) {
         const c = text[i];
         if (c === '\\') {
             const rest = text.slice(i + 1);
             const code = /^[xX]([0-9A-Fa-f]{0,2})/.exec(rest);
             if (rest.startsWith('\\')) {
-                clean += '\\\\';
+                checked += '\\\\';
                 i++;
             } else if (code) {
-                clean += '\\x' + code[1].toUpperCase();
+                checked += '\\x' + code[1].toUpperCase();
                 i += code[0].length;
-            } else if (rest === '') {
-                clean += c;
             } else {
-                removed++;
+                checked += c;
+                if (rest !== '') {
+                    invalid.push(c);
+                }
             }
             continue;
         }
         const shown = hasLowerCase ? c : c.toUpperCase();
-        if (characters.has(shown)) {
-            clean += shown;
-        } else {
-            removed++;
+        checked += shown;
+        if (!allowed.has(shown)) {
+            invalid.push(shown);
         }
     }
-    return { text: clean, removed };
+    return { text: checked, invalid: [...new Set(invalid)] };
 }
 
-export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, cleanText };
+export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, checkText };

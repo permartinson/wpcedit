@@ -118,7 +118,7 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await expect(page.getByRole('status')).toHaveText(/strings? found in \d+ tables?$/);
   await check(page, 'strings search');
   await page.locator('.string-table').getByRole('button', { name: /^Edit string/ }).first().click();
-  await expect(page.getByRole('dialog', { name: /^Edit .*string/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /^Edit string/ })).toBeVisible();
   await check(page, 'edit string dialog');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();

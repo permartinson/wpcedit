@@ -42,18 +42,42 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
   await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
   await expect(page.getByText('0 changes')).toBeVisible();
 
-  // A text that fits; Å is left out, since the game can't show it
-  const row = page.locator('.string-table tr', { has: page.getByRole('button', { name: `Edit string ${number}`, exact: true }) });
-  await row.getByRole('button', { name: `Edit string ${number}` }).click();
-  const dialog = page.getByRole('dialog', { name: `Edit English string ${number}` });
+  // The text is the button that opens the window, with every language
+  const editButton = page.getByRole('button', { name: new RegExp(`^Edit string ${number}:`) });
+  const row = page.locator('.string-table tr', { has: editButton });
+  await editButton.click();
+  const dialog = page.getByRole('dialog', { name: `Edit string ${number}` });
   await expect(dialog).toBeVisible();
-  const field = dialog.getByRole('textbox', { name: 'New text' });
+  const field = dialog.getByRole('textbox', { name: 'English' });
   await expect(field).toBeFocused();
+  // The text is still there, with the cursor at the end
+  await expect(field).toHaveValue(entry.text);
+  if (rom.strings.languages > 1) {
+    await expect(dialog.getByRole('textbox', { name: 'German' })).toBeVisible();
+  }
+  // Writing the text it has, as when it is pasted, is accepted as it is
+  await field.fill('');
+  await field.fill(entry.text);
+  await expect(field).toHaveValue(entry.text);
+  await expect(dialog.getByText(`${entry.length} / ${entry.maxLength} bytes`)).toBeVisible();
+
+  // Å stays in the field, but the game can't show it, so it can't be saved
   await field.fill('');
   await page.keyboard.type('OK DÅ');
-  await expect(field).toHaveValue('OK D');
-  await expect(dialog.getByText('1 character was left out')).toBeVisible();
+  await expect(field).toHaveValue('OK DÅ');
+  await expect(dialog.getByText("The game can't show Å", { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText("English: The game can't show Å");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Backspace');
   await expect(dialog.getByText(`4 / ${entry.maxLength} bytes`)).toBeVisible();
+  // Lower case becomes upper case in a game without lower case letters
+  const hasLowerCase = rom.strings.tables().some((t) => t.entries.some((e) => /[a-z]/.test(e.text.replace(/\\x[0-9A-F]{2}/g, ''))));
+  if (!hasLowerCase) {
+    await page.keyboard.type('x');
+    await expect(field).toHaveValue('OK DX');
+    await page.keyboard.press('Backspace');
+  }
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Changed');
@@ -73,10 +97,10 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
 
   // A longer text goes to free space
   const longer = entry.text + ' AND MORE';
-  await row.getByRole('button', { name: `Edit string ${number}` }).click();
+  await row.getByRole('button', { name: new RegExp(`^Edit string ${number}:`) }).click();
   await field.fill(longer);
-  await expect(dialog.getByText('too long for its place')).toBeVisible();
-  await expect(dialog.getByText(/will be written in free space/)).toBeVisible();
+  await expect(dialog.getByText(/longer than its place, written in free space/)).toBeVisible();
+  await expect(dialog.getByText(/will be written in free space in page 0x/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText(longer);
@@ -101,4 +125,34 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
   await page.locator('.navigation').getByText('Strings').click();
   await expect(page.getByText('1 change', { exact: true })).toBeVisible();
   await expect(row).toContainText(longer);
+});
+
+test('a language that shares its text follows the one it shares it with', async ({ page }) => {
+  test.skip(!romName, `no ROM files found in ${romFolder}`);
+  const rom = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName))));
+  test.skip(rom.strings.languages < 2, 'one language only');
+  const english = rom.strings.table('game', 0, 0);
+  const german = rom.strings.table('game', 0, 1);
+  const entry = english.entries.find((e) => e.length >= 4 && /^[A-Z ]+$/.test(e.text) && german.entries[e.index]?.address === e.address);
+  test.skip(!entry, 'no untranslated string');
+
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', join(romFolder, romName));
+  await page.getByRole('button', { name: 'I understand and agree' }).click();
+  await page.locator('.navigation').getByText('Strings').click();
+  await page.getByRole('button', { name: new RegExp(`^Edit string ${hex4(entry.index)}:`) }).click();
+  const dialog = page.getByRole('dialog', { name: `Edit string ${hex4(entry.index)}` });
+  const same = dialog.getByRole('checkbox', { name: 'Same text as English' }).first();
+  await expect(same).toBeChecked();
+  const germanField = dialog.getByRole('textbox', { name: 'German' });
+  await expect(germanField).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'English' }).fill('OK');
+  await expect(germanField).toHaveValue('OK');
+  // Unchecked, German keeps a text of its own, and English goes to free space
+  await same.uncheck();
+  await expect(germanField).toBeEnabled();
+  await germanField.fill(entry.text);
+  await expect(dialog.getByText(/will be written in free space in page 0x/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

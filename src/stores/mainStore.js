@@ -4,6 +4,7 @@ import { useStorage } from '@vueuse/core';
 import { set, get } from "./idb.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
+import { textByteLength } from "../helpers/strings.js";
 
 // The loaded ROM (a Rom from WPCEdit.load). It is kept outside the store's
 // state, so that Vue does not make the decoded data reactive. It is the
@@ -41,27 +42,116 @@ function pointerKey(pointer) {
 }
 
 // The characters the game's own strings use (0x20-0x7E), as the ROM was
-// loaded, and whether it has lower case letters
+// loaded
 let romCharacters = new Set();
 
+// How many of the library's operations applyChange() has done. Each of
+// them changes nothing when it fails, so a change that fails before its
+// first operation leaves the working copy as it was.
+let stepsDone = 0;
+
 function applyChange(change) {
+    if (change.type === 'group') {
+        // Several changes made together (one dialog, or an import)
+        change.changes.forEach(applyChange);
+        return;
+    }
     const entry = findString(change.key);
     if (change.type === 'edit') {
         rom.strings.edit(entry, change.text);
+        stepsDone++;
     } else if (change.type === 'add') {
         // `also`: other strings that move to the new text with this one
         const also = change.also ?? [];
         also.forEach(findString); // all must exist before anything changes
         const address = rom.strings.add(change.text, Math.floor(entry.address / 0x4000));
+        stepsDone++;
         rom.strings.move(entry, address);
+        stepsDone++;
         for (const other of also) {
             rom.strings.move(findString(other), address);
+            stepsDone++;
         }
     } else if (change.type === 'move') {
         rom.strings.move(entry, findString(change.to).address);
+        stepsDone++;
     } else {
         throw new Error(`Unknown change ${change.type}.`);
     }
+}
+
+// The changes of a list, with the changes of a group taken out of it
+function flatChanges(changes) {
+    return changes.flatMap((change) => change.type === 'group' ? flatChanges(change.changes) : [change]);
+}
+
+// Builds the working copy again: back to the loaded ROM, and the changes
+// made again. Those that fail are left out.
+function rebuild(changes) {
+    rom.revert();
+    for (const change of changes) {
+        try {
+            applyChange(change);
+        } catch {
+            // left out
+        }
+    }
+}
+
+// The strings as they are now, by key
+function stringsByKey() {
+    const byKey = new Map();
+    for (const table of rom.strings.tables()) {
+        for (const entry of table.entries) {
+            byKey.set(pointerKey(entry.pointerAddress), entry);
+        }
+    }
+    return byKey;
+}
+
+// The changes that give strings new texts (a Map of key to text). Place
+// by place: the strings that share a place and all get the same new text
+// are changed with one edit (or one add, if it doesn't fit). When they get
+// different texts, those that change get theirs in free space, and the
+// others keep the text they have. Returns { changes, split }: split is the
+// number of places whose strings got different texts.
+function planTexts(texts, byKey = stringsByKey()) {
+    const places = new Set();
+    const changes = [];
+    let split = 0;
+    for (const key of texts.keys()) {
+        const entry = byKey.get(key);
+        if (places.has(entry.address)) {
+            continue;
+        }
+        places.add(entry.address);
+        const sharing = rom.strings.usages(entry).map((usage) => pointerKey(usage.entry.pointerAddress));
+        const byText = new Map();
+        for (const other of sharing) {
+            const text = texts.get(other) ?? byKey.get(other).text;
+            byText.set(text, [...(byText.get(text) ?? []), other]);
+        }
+        const newTexts = [...byText.keys()].filter((text) => text !== entry.text);
+        if (byText.size > 1) {
+            split++;
+        }
+        // When no string keeps the old text, the largest group whose text
+        // fits is written in place; the others go to free space
+        let inPlace = null;
+        if (!byText.has(entry.text)) {
+            const fitting = newTexts.filter((text) => textByteLength(text) <= entry.maxLength);
+            fitting.sort((a, b) => byText.get(b).length - byText.get(a).length);
+            inPlace = fitting[0] ?? null;
+        }
+        for (const text of newTexts.filter((text) => text !== inPlace)) {
+            const [first, ...also] = byText.get(text);
+            changes.push(also.length > 0 ? { type: 'add', key: first, text, also } : { type: 'add', key: first, text });
+        }
+        if (inPlace !== null) {
+            changes.push({ type: 'edit', key: byText.get(inPlace)[0], text: inPlace });
+        }
+    }
+    return { changes, split };
 }
 
 // The version byte of a checksum in hex, the way rom.checksum.update()
@@ -236,16 +326,14 @@ export const useMainStore = defineStore('mainStore', {
             if (!rom) {
                 return { error: true, msg: 'No ROM is loaded.' };
             }
+            stepsDone = 0;
             try {
                 applyChange(change);
             } catch (error) {
                 // A change of several steps may have done some of them:
                 // build the working copy again from the list
-                if (rom.isModified) {
-                    const changes = this.changes;
-                    rom.revert();
-                    this.changes = [];
-                    this.replay(changes);
+                if (stepsDone > 0) {
+                    rebuild(this.changes);
                 }
                 return { error: true, msg: error.message };
             }
@@ -264,6 +352,66 @@ export const useMainStore = defineStore('mainStore', {
         // to the new text too, in the same change.
         addString(key, text, also = []) {
             return this.change(also.length > 0 ? { type: 'add', key, text, also } : { type: 'add', key, text });
+        },
+        // Gives strings new texts (a Map of key to text, or [[key, text]]),
+        // as one change, planned with planTexts() above: shared strings that
+        // all get the same text are changed together, and longer texts go
+        // to free space. Returns { error, msg }.
+        editStrings(texts) {
+            if (!rom) {
+                return { error: true, msg: 'No ROM is loaded.' };
+            }
+            const map = new Map(texts);
+            const byKey = stringsByKey();
+            for (const [key, text] of map) {
+                if (!byKey.has(key)) {
+                    return { error: true, msg: `There is no string ${key} in this ROM.` };
+                }
+                if (byKey.get(key).text === text) {
+                    map.delete(key);
+                }
+            }
+            const { changes } = planTexts(map, byKey);
+            if (changes.length === 0) {
+                return { error: false, msg: '' };
+            }
+            return this.change(changes.length === 1 ? changes[0] : { type: 'group', changes });
+        },
+        // How many bytes of free space new texts would take, per page, as
+        // [{ page, bytes, free }]: the texts that don't fit where they are,
+        // or that only some of the strings sharing a place get. The first
+        // text written in a page also needs the 8-byte marker.
+        stringsSpace(texts) {
+            if (!rom) {
+                return [];
+            }
+            const byKey = stringsByKey();
+            const map = new Map([...texts].filter(([key, text]) => byKey.has(key) && byKey.get(key).text !== text && textByteLength(text) !== null));
+            const pages = new Map();
+            for (const change of planTexts(map, byKey).changes.filter((change) => change.type === 'add')) {
+                const page = Math.floor(byKey.get(change.key).address / 0x4000);
+                const marker = pages.has(page) || rom.space.marker(page) >= 0 ? 0 : 8;
+                pages.set(page, (pages.get(page) ?? 0) + textByteLength(change.text) + 1 + marker);
+            }
+            return [...pages].map(([page, bytes]) => ({ page, bytes, free: rom.space.summary().pages[page]?.free ?? 0 }));
+        },
+        // The same string in every language (the same table and index), for
+        // the edit dialog: [{ key, language, table, entry }]. A string in a
+        // table without a language is alone.
+        stringInLanguages(key) {
+            if (!rom) {
+                return [];
+            }
+            const entry = findString(key);
+            const table = rom.strings.tables().find((t) => t.entries.includes(entry));
+            const tables = table.language === null
+                ? [table]
+                : rom.strings.tables().filter((t) => t.source === table.source && t.group === table.group && t.language !== null);
+            return tables
+                .map((t) => ({ table: t, entry: t.entries.find((e) => e.index === entry.index) }))
+                .filter(({ entry }) => entry !== undefined)
+                .sort((a, b) => a.table.language - b.table.language)
+                .map(({ table, entry }) => ({ key: pointerKey(entry.pointerAddress), language: table.language, table, entry }));
         },
         // The characters the game's strings use, for the edit dialog
         stringCharacters() {
@@ -329,7 +477,7 @@ export const useMainStore = defineStore('mainStore', {
             if (!rom) {
                 return keys;
             }
-            for (const change of this.changes) {
+            for (const change of flatChanges(this.changes)) {
                 keys.add(change.key);
                 for (const other of change.also ?? []) {
                     keys.add(other);
