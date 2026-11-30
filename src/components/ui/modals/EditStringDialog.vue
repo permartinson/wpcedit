@@ -8,32 +8,34 @@
             @close="$emit('close')">
         </ModalHeader>
         <div class="modal-body" v-if="show && rows.length > 0">
-            <p id="edit-string-help" class="body-sm help">Only the characters this game's own texts use can be shown{{ hasLowerCase ? '' : ', and lower case letters become upper case' }}. Codes are written \xNN, as in the export.</p>
+            <p id="edit-string-help" class="body-sm help">Only the characters this game's own texts use can be shown. Lower case letters become upper case in a text that is all upper case now. Codes are written \xNN, as in the export.</p>
             <div class="languages" :class="{ single: rows.length == 1 }">
                 <div class="language" v-for="(row, index) in rows" :key="row.key">
                     <label class="label-md field-label" :for="`edit-string-${index}`">{{ row.name }}</label>
-                    <p class="body-sm original">Now: <span class="mono">{{ row.entry.text }}</span></p>
+                    <input :id="`edit-string-${index}`" :ref="(el) => fields[index] = el" class="text-field mono" type="text" autocomplete="off" spellcheck="false"
+                        :value="textOf(index)" :disabled="row.linked" @input="input(index, $event)" @keydown.enter.prevent="save"
+                        :aria-describedby="`edit-string-counter-${index} edit-string-now-${index} edit-string-help`" :aria-invalid="problemOf(index) ? 'true' : 'false'">
+                    <p :id="`edit-string-counter-${index}`" class="label-sm counter" :class="{ over: checks[index].tooLong, problem: problemOf(index) }">{{ counterOf(index) }}</p>
+                    <p :id="`edit-string-now-${index}`" class="body-sm original">Now: <span class="mono">{{ row.entry.text }}</span></p>
                     <label v-if="row.linkedTo !== null" class="same body-sm">
                         <input type="checkbox" :checked="row.linked" @change="setLinked(index, $event.target.checked)">
                         Same text as {{ rows[row.linkedTo].name }}
                     </label>
-                    <input :id="`edit-string-${index}`" :ref="(el) => fields[index] = el" class="text-field mono" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                        :value="textOf(index)" :disabled="row.linked" @input="input(index, $event)" @keydown.enter.prevent="save"
-                        :aria-describedby="`edit-string-counter-${index} edit-string-help`" :aria-invalid="problemOf(index) ? 'true' : 'false'">
-                    <p :id="`edit-string-counter-${index}`" class="label-sm counter" :class="{ over: checks[index].tooLong, problem: problemOf(index) }">{{ counterOf(index) }}</p>
                 </div>
             </div>
 
             <fieldset v-if="others.length > 0" class="choices">
                 <legend class="label-md">The text is also used by {{ others.length }} other {{ others.length == 1 ? 'string' : 'strings' }}: {{ otherNames }}</legend>
-                <label class="choice">
-                    <input type="radio" name="edit-scope" value="all" v-model="scope">
-                    <span class="body-sm">Change {{ others.length == 1 ? 'it' : 'them' }} too</span>
-                </label>
-                <label class="choice">
-                    <input type="radio" name="edit-scope" value="one" v-model="scope">
-                    <span class="body-sm">Only the strings here ({{ others.length == 1 ? 'it keeps its' : 'they keep their' }} text)</span>
-                </label>
+                <div class="choice-row">
+                    <label class="choice">
+                        <input type="radio" name="edit-scope" value="all" v-model="scope">
+                        <span class="body-sm">Change {{ others.length == 1 ? 'it' : 'them' }} too</span>
+                    </label>
+                    <label class="choice">
+                        <input type="radio" name="edit-scope" value="one" v-model="scope">
+                        <span class="body-sm">Only the strings here ({{ others.length == 1 ? 'it keeps its' : 'they keep their' }} text)</span>
+                    </label>
+                </div>
             </fieldset>
 
             <p v-for="page in space" :key="page.page" class="body-sm notice">{{ spaceText(page) }}</p>
@@ -55,7 +57,7 @@ import ModalFooter from './ModalFooter.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 import store from "../../../stores/store.js";
 import { useMainStore } from '../../../stores/mainStore.js';
-import { checkText, languageName, stringNumber, textByteLength } from '../../../helpers/strings.js';
+import { checkText, hasLowerCase, languageName, stringNumber, textByteLength } from '../../../helpers/strings.js';
 import { toHex } from '../../../helpers/formatting.js';
 
 const MainStore = useMainStore(store);
@@ -82,7 +84,7 @@ export default {
     emits: ['close', 'saved'],
     data() {
         return {
-            // One per language: { key, name, entry, text, linkedTo, linked }
+            // One per language: { key, name, entry, text, upperCase, linkedTo, linked }
             rows: [],
             // Strings outside the dialog that share a place with one here:
             // { key, table, entry, row }
@@ -100,9 +102,6 @@ export default {
             }
             return `Edit string ${stringNumber(this.string.table, this.string.entry)}`;
         },
-        hasLowerCase() {
-            return [...this.characters].some((c) => c >= 'a' && c <= 'z');
-        },
         // For each row: { length, tooLong, invalid }
         checks() {
             return this.rows.map((row, index) => {
@@ -111,7 +110,7 @@ export default {
                 return {
                     length,
                     tooLong: length !== null && length > row.entry.maxLength,
-                    invalid: checkText(text, this.characters).invalid,
+                    invalid: checkText(text, this.characters, row.upperCase).invalid,
                     zero: /\\x00/i.test(text.replace(/\\\\/g, ''))
                 };
             });
@@ -163,6 +162,8 @@ export default {
                     name: language.language === null ? 'Text' : languageName(language.language),
                     entry: language.entry,
                     text: language.entry.text,
+                    // Typed lower case becomes upper case, as in the text now
+                    upperCase: !hasLowerCase(language.entry.text),
                     linkedTo: linkedTo >= 0 ? linkedTo : null,
                     linked: linkedTo >= 0
                 };
@@ -223,7 +224,7 @@ export default {
         },
         input(index, event) {
             const field = event.target;
-            const { text } = checkText(field.value, this.characters);
+            const { text } = checkText(field.value, this.characters, this.rows[index].upperCase);
             if (text !== field.value) {
                 // Upper case: same length, so the cursor stays where it is
                 const cursor = field.selectionStart;
@@ -264,7 +265,6 @@ export default {
 .modal-body {
     padding: 0 var(--space-md) var(--space-md);
     max-width: 96rem;
-    margin: 0 auto;
 }
 .mono {
     font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -273,10 +273,13 @@ export default {
     color: var(--grey8);
     margin-bottom: var(--space-md);
 }
+/* One box per language, with the same space between them as between the
+   displays in the image views. The field comes right after the name, so
+   the fields line up whether a box has a checkbox or not. */
 .languages {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-md) var(--space-lg);
+    gap: var(--space-md);
 }
 .languages.single {
     grid-template-columns: minmax(0, 1fr);
@@ -286,32 +289,14 @@ export default {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.language {
+    padding: var(--space-sm);
+    background: var(--grey3);
+    border-radius: var(--radius-xs);
+}
 .field-label {
     display: block;
-}
-.original {
-    color: var(--grey8);
-    margin-top: var(--space-xs);
-    word-break: break-all;
-}
-.same {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    margin-top: var(--space-xs);
     color: var(--grey10);
-    cursor: pointer;
-}
-.same input,
-.choice input {
-    accent-color: var(--accent);
-    width: 1.8rem;
-    height: 1.8rem;
-}
-.same input:focus-visible,
-.choice input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
 }
 .text-field {
     box-sizing: border-box;
@@ -345,6 +330,31 @@ export default {
     color: var(--accent);
     font-weight: 700;
 }
+.original {
+    color: var(--grey8);
+    margin-top: var(--space-xs);
+    word-break: break-all;
+}
+.same {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-xs);
+    color: var(--grey10);
+    cursor: pointer;
+}
+.same input,
+.choice input {
+    accent-color: var(--accent);
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0;
+}
+.same input:focus-visible,
+.choice input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
 .notice {
     color: var(--grey9);
     margin-top: var(--space-sm);
@@ -365,6 +375,11 @@ export default {
 .choices legend {
     margin-bottom: var(--space-xs);
 }
+.choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-lg);
+}
 .choice {
     display: flex;
     align-items: center;
@@ -375,7 +390,8 @@ export default {
 .button-container {
     display: flex;
     flex-direction: row;
-    justify-content: center;
+    justify-content: flex-start;
+    width: 100%;
 }
 .save-btn {
     margin-right: var(--space-md);

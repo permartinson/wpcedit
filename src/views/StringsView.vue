@@ -42,7 +42,7 @@
                             </tr>
                             <tr v-for="row in group.rows" :key="row.key" :class="{ changed: row.changed }">
                                 <td class="body-sm mono">{{ row.number }}</td>
-                                <td class="body-sm mono text"><span v-if="row.changed" class="changed-mark">Changed<span class="visually-hidden">:</span></span> <button type="button" class="string-btn" @click="openEdit(row)"><span class="visually-hidden">Edit string {{ row.number }}: </span><StringText :text="row.text"></StringText></button><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span></td>
+                                <td class="body-sm mono text"><button type="button" class="string-btn" @click="openEdit(row)"><span class="visually-hidden">Edit string {{ row.number }}: </span><StringText :text="row.text"></StringText></button><span v-if="row.sameAs !== undefined" class="same-as"> (same as {{ row.sameAs }})</span><span v-if="row.changed" class="changed-mark">Changed</span></td>
                                 <td class="body-sm num">{{ row.length }} / {{ row.maxLength }}</td>
                                 <td class="body-sm mono num">{{ row.address }}</td>
                             </tr>
@@ -323,18 +323,17 @@
     padding: 0;
     margin: 0;
     font: inherit;
-    color: inherit;
+    color: var(--accent);
     text-align: left;
     background: none;
     border: none;
     cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: var(--grey7);
-    text-underline-offset: 0.3rem;
+    text-decoration: none;
     word-break: break-all;
 }
 .string-btn:hover {
-    text-decoration-color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.3rem;
 }
 .string-btn:focus-visible {
     outline: 0.2rem solid var(--accent);
@@ -348,10 +347,11 @@
     font-family: 'Inria Sans', sans-serif;
     font-size: var(--text-xs, 1.1rem);
     font-weight: 700;
-    color: var(--grey1);
-    background: var(--accent);
+    color: var(--grey10);
+    background: var(--grey6);
     border-radius: var(--radius-xs);
     padding: 0 var(--space-xs);
+    margin-left: var(--space-sm);
     margin-right: var(--space-xs);
 }
 .visually-hidden {

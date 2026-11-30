@@ -71,13 +71,10 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Backspace');
   await expect(dialog.getByText(`4 / ${entry.maxLength} bytes`)).toBeVisible();
-  // Lower case becomes upper case in a game without lower case letters
-  const hasLowerCase = rom.strings.tables().some((t) => t.entries.some((e) => /[a-z]/.test(e.text.replace(/\\x[0-9A-F]{2}/g, ''))));
-  if (!hasLowerCase) {
-    await page.keyboard.type('x');
-    await expect(field).toHaveValue('OK DX');
-    await page.keyboard.press('Backspace');
-  }
+  // Lower case becomes upper case, since the text is all upper case
+  await page.keyboard.type('x');
+  await expect(field).toHaveValue('OK DX');
+  await page.keyboard.press('Backspace');
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Changed');

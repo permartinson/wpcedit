@@ -118,22 +118,32 @@ function textByteLength(text) {
     return length;
 }
 
+// Whether a text has lower case letters, apart from the codes: \xNN, and
+// the game's own codes such as %d or %SL3KU, which are often lower case.
+// Almost every game has a few texts in lower case (often in a smaller
+// font), so this is decided text by text.
+function hasLowerCase(text) {
+    return /[a-z]/.test(text.replace(/\\x[0-9A-Fa-f]{2}/g, ' ').replace(/%[A-Za-z0-9]+/g, ' '));
+}
+
 // Checks a text that is typed or pasted against the characters the game's
-// own strings use. Lower case letters become upper case when the game has
-// none. Codes (\xNN and \\) are kept. Returns { text, invalid }: the text,
-// and the characters in it the game can't show (a lone backslash too),
-// which are left in the text so that nothing the user wrote disappears.
-// With no characters known, every character from 0x20 to 0x7E is allowed.
-function checkText(text, characters) {
+// own strings use. With upperCase, lower case letters become upper case,
+// apart from the game's codes after % (%d stays %d). Codes (\xNN and \\)
+// are kept. Returns { text, invalid }: the text, and the characters in it
+// the game can't show (a lone backslash too), which are left in the text
+// so that nothing the user wrote disappears. With no characters known,
+// every character from 0x20 to 0x7E is allowed.
+function checkText(text, characters, upperCase = false) {
     const allowed = characters.size > 0
         ? characters
         : new Set(Array.from({ length: 0x5f }, (_, i) => String.fromCharCode(0x20 + i)));
-    const hasLowerCase = [...allowed].some((c) => c >= 'a' && c <= 'z');
     let checked = '';
     const invalid = [];
+    let inCode = false;
     for (let i = 0; i < text.length; i++) {
         const c = text[i];
         if (c === '\\') {
+            inCode = false;
             const rest = text.slice(i + 1);
             const code = /^[xX]([0-9A-Fa-f]{0,2})/.exec(rest);
             if (rest.startsWith('\\')) {
@@ -150,7 +160,9 @@ function checkText(text, characters) {
             }
             continue;
         }
-        const shown = hasLowerCase ? c : c.toUpperCase();
+        // A % code runs to the first character that isn't a letter or digit
+        inCode = c === '%' || (inCode && /[A-Za-z0-9]/.test(c));
+        const shown = upperCase && !inCode ? c.toUpperCase() : c;
         checked += shown;
         if (!allowed.has(shown)) {
             invalid.push(shown);
@@ -159,4 +171,4 @@ function checkText(text, characters) {
     return { text: checked, invalid: [...new Set(invalid)] };
 }
 
-export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, checkText };
+export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, checkText, hasLowerCase };
