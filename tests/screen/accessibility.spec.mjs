@@ -112,8 +112,8 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await openFromHome(page, 'Strings');
   await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
   await check(page, 'strings');
-  await page.getByRole('searchbox', { name: 'Search in all tables' }).fill('game');
-  await expect(page.getByRole('status')).toHaveText(/strings? found$/);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('game');
+  await expect(page.getByRole('status')).toHaveText(/strings? found in \d+ tables?$/);
   await check(page, 'strings search');
   await backToHome(page);
 

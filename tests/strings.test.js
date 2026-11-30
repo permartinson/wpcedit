@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { saveDataAsFile } from '../src/helpers/export.js';
-import { languageName, tableName, stringNumber, textParts, searchStrings } from '../src/helpers/strings.js';
+import { languageName, tableName, tableHeading, stringNumber, textParts, searchStrings } from '../src/helpers/strings.js';
 import { romFolder, romFiles, readRom } from './romFiles.js';
 
 vi.mock('../src/stores/idb.js', () => ({ get: async () => undefined, set: async () => {} }));
@@ -21,7 +21,8 @@ describe('string helpers', () => {
   it('names the languages', () => {
     expect(languageName(0)).toBe('English');
     expect(languageName(2)).toBe('French');
-    expect(languageName(3)).toBe('Language 4');
+    expect(languageName(3)).toBe('Spanish');
+    expect(languageName(4)).toBe('Language 5');
   });
 
   it('names the tables', () => {
@@ -31,6 +32,11 @@ describe('string helpers', () => {
     expect(tableName(table('diag', 0))).toBe('Diagnostics');
     expect(tableName(table('list', 1))).toBe('List 1');
     expect(tableName(table('code', 0))).toBe('Text in the code');
+  });
+
+  it('numbers the tables in the list, apart from text in the code', () => {
+    expect(tableHeading(table('game', 7), 8)).toBe('Table 8');
+    expect(tableHeading(table('code', 0), 20)).toBe('Text in the code');
   });
 
   it('uses the game\'s own string numbers where there are any', () => {
@@ -49,7 +55,11 @@ describe('string helpers', () => {
       { text: 'C2CREDITS', code: false },
       { text: '\\x0A', code: true },
     ]);
-    expect(textParts('500\\\\,000')).toEqual([{ text: '500\\\\,000', code: false }]);
+    expect(textParts('500\\\\,000')).toEqual([
+      { text: '500', code: false },
+      { text: '\\', code: true },
+      { text: ',000', code: false },
+    ]);
     expect(textParts('')).toEqual([]);
   });
 

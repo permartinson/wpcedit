@@ -138,7 +138,7 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Escape');
     await expect(page.locator('[role=dialog]')).toBeHidden();
 
-    // 8. Strings: change the language and the table, search, export
+    // 8. Strings: change the language, search, export
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');
@@ -146,19 +146,21 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Strings');
     const status = page.getByRole('status');
-    await expect(status).toHaveText(/strings in Game$/);
-    // The selects are reached with Tab. How a select is changed from the
+    await expect(status).toHaveText(/^\d+ strings in \d+ tables$/);
+    const english = await status.textContent();
+    const englishList = await page.locator('.string-table').textContent();
+    // The select is reached with Tab. How a select is changed from the
     // keyboard differs between systems (on a Mac, the arrow keys open the
     // list), so the option is chosen with selectOption once it has focus.
     await tabTo(page, 'Language');
     await page.locator('select[name=language]:focus').selectOption('1');
     await expect(page.locator('select[name=language]')).toHaveValue('1');
-    await tabTo(page, 'Table');
-    await page.locator('select[name=table]:focus').selectOption('menu/0');
-    await expect(status).toHaveText(/strings in Menu$/);
-    await tabTo(page, 'Search in all tables');
+    await expect.poll(() => page.locator('.string-table').textContent()).not.toBe(englishList);
+    expect(await status.textContent()).toMatch(/^\d+ strings in \d+ tables$/);
+    await tabTo(page, 'Search');
     await page.keyboard.type('a');
-    await expect(status).toHaveText(/found$/);
+    await expect(status).toHaveText(/found in \d+ tables?$/);
+    expect(await status.textContent()).not.toBe(english);
     await tabTo(page, 'Export all as JSON');
     const download = page.waitForEvent('download');
     await page.keyboard.press('Enter');
