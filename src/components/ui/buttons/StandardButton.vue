@@ -62,6 +62,12 @@ export default {
 }
 .primary {
     color: var(--accent);
+    /* Orange text on grey5 has too little contrast (4.2:1), so primary
+       buttons are a shade darker */
+    background: var(--grey4);
+}
+.primary:hover {
+    background: var(--grey3);
 }
 
 </style>

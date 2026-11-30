@@ -105,8 +105,14 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
   // Save: the checksum is updated, as the dialog suggests
   await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
   const saveDialog = page.getByRole('dialog', { name: 'Save ROM' });
-  await expect(page.getByRole('radio', { name: /Update checksum/ })).toBeChecked();
-  await expect(saveDialog.getByText('The checksum of the saved ROM will be valid.')).toBeVisible();
+  await expect(saveDialog.getByText(/at your own risk/)).toBeVisible();
+  const updateChecksum = saveDialog.getByRole('checkbox', { name: /Update checksum/ });
+  await expect(updateChecksum).toBeChecked();
+  await updateChecksum.focus();
+  await page.keyboard.press('Space');
+  await expect(updateChecksum).not.toBeChecked();
+  await page.keyboard.press('Space');
+  await expect(updateChecksum).toBeChecked();
   const download = page.waitForEvent('download');
   await saveDialog.getByRole('button', { name: 'Save' }).click();
   const saved = new Uint8Array(readFileSync(await (await download).path()));

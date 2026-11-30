@@ -46,6 +46,7 @@ const knownViolations = {
   'checksum tool': [],
   'settings': [],
   'save dialog': [],
+  'save dialog, checksum off': [],
   'unload warning': [],
   'error dialog': [],
 };
@@ -134,7 +135,14 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   const importDialog = page.getByRole('dialog', { name: 'strings.json' });
   await expect(importDialog.getByRole('button', { name: 'Start import' })).toBeVisible();
   await check(page, 'import strings dialog');
-  await importDialog.getByRole('button', { name: 'Cancel' }).click();
+  await importDialog.getByRole('button', { name: 'Start import' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // The ROM is changed, so it can be saved: the dialog asks about the checksum
+  await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
+  await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Update checksum/ })).toBeChecked();
+  await check(page, 'save dialog');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await backToHome(page);
 
@@ -150,7 +158,9 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
   await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
   await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
-  await check(page, 'save dialog');
+  // The checksum test is turned off, so there is nothing to ask
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await check(page, 'save dialog, checksum off');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.locator('.bar-container').getByRole('button', { name: 'Unload ROM' }).click();
