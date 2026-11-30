@@ -6,6 +6,7 @@
       <SaveSection :romIsLoaded="romIsLoaded" :romIsAltered="romIsAltered" :fileName="fileName" @save="download" @unload="unload">
       </SaveSection>
     </div>
+      <SaveRomDialog :show="showSaveDialog" @close="showSaveDialog = false"></SaveRomDialog>
       <AlertDialog :show="showAlert" title="Warning!" @cancel="cancel">
         <p class="body-sm">You have made modifications to this ROM.</p>
         <p class="body-sm">Make sure you save any changes you want to keep before unload, or they will be lost!</p>
@@ -25,6 +26,7 @@ import AlertDialog from '../ui/modals/AlertDialog.vue';
 import CheckBox from '../ui/CheckBox.vue';
 import LargeIcon from '../icons/LargeIcon.vue';
 import SaveSection from './SaveSection.vue';
+import SaveRomDialog from './modals/SaveRomDialog.vue';
 import store from "../../stores/store.js";
 import { storeToRefs } from 'pinia';
 import { useMainStore } from '../../stores/mainStore.js'
@@ -61,6 +63,7 @@ export default {
     data() {
       return {
         showAlert: false,
+        showSaveDialog: false,
         checkBoxIsSelected: false
       }
     },
@@ -69,7 +72,8 @@ export default {
         this.$router.push('/wpcedit');
       },
       download() {
-        MainStore.downloadRom();
+        // Asks what to do with the checksum first
+        this.showSaveDialog = true;
       },
       cancel() {
         this.showAlert = false;
@@ -105,6 +109,7 @@ export default {
     StandardButton,
     LargeIcon,
     SaveSection,
+    SaveRomDialog,
     AlertDialog,
     CheckBox
   }

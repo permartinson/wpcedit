@@ -1,0 +1,228 @@
+// Tests for changing strings in the store: the working copy, the list of
+// changes, undo, the cache and saving with a valid checksum.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { WPCEdit } from 'wpcedit';
+import { useMainStore } from '../src/stores/mainStore.js';
+import { saveDataAsFile } from '../src/helpers/export.js';
+import { romFolder, romFiles, readRom } from './romFiles.js';
+
+// The store caches the ROM in IndexedDB. The tests keep it in memory instead.
+vi.mock('../src/stores/idb.js', () => {
+  const values = new Map();
+  return {
+    get: async (key) => values.get(key),
+    set: async (key, value) => { values.set(key, value); },
+  };
+});
+
+// Catch the download instead of starting it, and keep the bytes
+vi.mock('../src/helpers/export.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  saveDataAsFile: vi.fn(),
+}));
+
+// The bytes the store would save with a checksum action
+function saved(store, action) {
+  saveDataAsFile.mockClear();
+  store.downloadRom(action);
+  return saveDataAsFile.mock.calls[0][0];
+}
+
+// The game strings in a language, as the views get them
+const gameTable = (store, language = 0) =>
+  store.getStringTables(language).find((t) => t.source === 'game' && t.group === 0);
+
+const textOf = (store, key) => {
+  for (const language of [0, 1, 2, 3]) {
+    for (const table of store.getStringTables(language)) {
+      for (const entry of table.entries) {
+        if (store.stringKey(entry) === key) {
+          return entry.text;
+        }
+      }
+    }
+  }
+  return null;
+};
+
+describe('changing strings', () => {
+  if (romFiles.length === 0) {
+    it.skip(`uses ROM files (none found in ${romFolder})`, () => {});
+    return;
+  }
+
+  let store;
+
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    store = useMainStore();
+  });
+
+  describe.each(romFiles)('%s', (name) => {
+    let data;
+    beforeEach(() => {
+      data = readRom(name);
+      expect(store.loadRom(data, name).error).toBeFalsy();
+    });
+
+    it('edits, adds, undoes and reverts, and only the working copy changes', () => {
+      const entries = gameTable(store).entries.filter((e) => e.length >= 4 && e.sameAs === undefined);
+      const [first, second] = entries;
+      const firstKey = store.stringKey(first);
+      const secondKey = store.stringKey(second);
+      const secondText = second.text;
+      expect(firstKey).toBe(`game/0/${gameTable(store).language ?? '-'}/${first.index}`);
+
+      // Shorter text, in place
+      const revision = store.romRevision;
+      expect(store.editString(firstKey, 'OK')).toEqual({ error: false, msg: '' });
+      expect(textOf(store, firstKey)).toBe('OK');
+      expect(store.changes).toHaveLength(1);
+      expect(store.romIsAltered).toBe(true);
+      expect(store.romRevision).toBeGreaterThan(revision);
+      expect(store.changedKeys().has(firstKey)).toBe(true);
+      // Every string that shares the place is changed too, and counted
+      for (const key of store.changedKeys()) {
+        expect(textOf(store, key)).toBe('OK');
+      }
+
+      // Longer text, in free space (only where the page has room)
+      const longer = second.text + ' AND MORE';
+      const added = store.addString(secondKey, longer);
+      if (!added.error) {
+        expect(textOf(store, secondKey)).toBe(longer);
+        expect(store.changes).toHaveLength(2);
+        // Undo takes back the last change only
+        store.undo();
+        expect(textOf(store, secondKey)).toBe(secondText);
+        expect(textOf(store, firstKey)).toBe('OK');
+      } else {
+        expect(added.msg).toMatch(/free space/);
+      }
+      expect(store.changes).toHaveLength(1);
+
+      // A change that isn't possible changes nothing
+      const tooLong = store.editString(firstKey, 'X'.repeat(300));
+      expect(tooLong.error).toBe(true);
+      expect(store.changes).toHaveLength(1);
+
+      store.undo();
+      expect(store.changes).toHaveLength(0);
+      expect(store.romIsAltered).toBe(false);
+      expect(saved(store, 'leave')).toEqual(data);
+      store.undo(); // nothing left to undo
+      expect(store.changes).toHaveLength(0);
+    });
+
+    it('points a translated string to the English one', () => {
+      if (store.stringLanguages < 2) {
+        return;
+      }
+      // A German string in the same page as the English one, at another place
+      const page = (address) => Math.floor(address / 0x4000);
+      const english = gameTable(store, 0).entries.find((e) => {
+        const other = gameTable(store, 1).entries[e.index];
+        return e.length >= 4 && other && other.address !== e.address && page(other.address) === page(e.address);
+      });
+      if (english === undefined) {
+        return;
+      }
+      const german = gameTable(store, 1).entries[english.index];
+      const key = store.stringKey(german);
+      expect(store.moveString(key, store.stringKey(english)).error).toBe(false);
+      expect(textOf(store, key)).toBe(english.text);
+      expect(store.changedKeys()).toEqual(new Set([key]));
+      store.revertAll();
+      expect(textOf(store, key)).toBe(german.text);
+      expect(store.romIsAltered).toBe(false);
+    });
+
+    it('saves with the checksum updated, disabled or left, on a copy', () => {
+      const entry = gameTable(store).entries.find((e) => e.length >= 4);
+      const key = store.stringKey(entry);
+      store.editString(key, 'OK');
+      expect(store.suggestedChecksumAction()).toBe('update');
+      const working = saved(store, 'leave');
+      expect(WPCEdit.load(working).checksum.isValid).toBe(false);
+      expect(store.checksumPreview('leave').valid).toBe(false);
+
+      // Update: valid, the same version, and only the checksum differs from
+      // the working copy
+      const updated = saved(store, 'update');
+      const rom = WPCEdit.load(updated);
+      expect(rom.checksum.isValid).toBe(true);
+      expect(store.checksumPreview('update')).toMatchObject({ valid: true, disabled: false });
+      expect(rom.checksum.stored & 0xff).toBe(WPCEdit.load(data).checksum.stored & 0xff);
+      const differs = [];
+      for (let i = 0; i < data.length; i++) {
+        if (updated[i] !== working[i]) {
+          differs.push(i);
+        }
+      }
+      expect(differs.length).toBeGreaterThan(0);
+      expect(differs.every((i) => i >= data.length - 0x20)).toBe(true);
+      // The text is there in the saved file
+      expect(rom.strings.tables().some((t) => t.entries.some((e) => e.address === entry.address && e.text === 'OK'))).toBe(true);
+
+      // Disable
+      expect(WPCEdit.load(saved(store, 'disable')).checksum.delta).toBe(0x00ff);
+      expect(store.checksumPreview('disable').disabled).toBe(true);
+
+      // Saving never changes the working copy
+      expect(saved(store, 'leave')).toEqual(working);
+    });
+
+    it('lets the checksum view choose what saving does, without changing the working copy', () => {
+      const version = store.versionByte === '42' ? 43 : 42;
+      expect(store.updateChecksum(version)).toBe(1);
+      expect(store.checksumChoice).toEqual({ action: 'update', version });
+      expect(store.romIsAltered).toBe(true);
+      // The view shows the checksum the saved ROM will get
+      expect(store.versionByte).toBe(String(version));
+      expect(store.checksumIsValid).toBe(true);
+      expect(store.suggestedChecksumAction()).toBe('update');
+      expect(saved(store, 'leave')).toEqual(data);
+      const rom = WPCEdit.load(saved(store, 'update'));
+      expect((rom.checksum.stored & 0xff).toString(16)).toBe(String(version));
+
+      const alreadyDisabled = WPCEdit.load(data).checksum.delta === 0x00ff;
+      expect(store.disableChecksum()).toBe(alreadyDisabled ? 0 : 1);
+      expect(store.suggestedChecksumAction()).toBe('disable');
+      expect(saved(store, 'leave')).toEqual(data);
+      store.revertAll();
+      expect(store.checksumChoice).toBeNull();
+      expect(store.romIsAltered).toBe(false);
+      expect(store.suggestedChecksumAction()).toBe('leave');
+    });
+  });
+
+  it('makes the changes again when the ROM is loaded from the cache', async () => {
+    const name = romFiles[0];
+    store.loadRom(readRom(name), name);
+    const entries = gameTable(store).entries.filter((e) => e.length >= 4 && e.sameAs === undefined);
+    const firstKey = store.stringKey(entries[0]);
+    const secondKey = store.stringKey(entries[1]);
+    store.editString(firstKey, 'OK');
+    const added = store.addString(secondKey, entries[1].text + ' AND MORE');
+    store.updateChecksum(Number(store.versionByte) === 42 ? 43 : 42);
+    const before = saved(store, 'leave');
+    const changes = JSON.parse(JSON.stringify(store.changes));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // let the store save
+
+    setActivePinia(createPinia());
+    const restarted = useMainStore();
+    await restarted.getRomFromCache();
+    expect(JSON.parse(JSON.stringify(restarted.changes))).toEqual(changes);
+    expect(restarted.changes).toHaveLength(added.error ? 1 : 2);
+    expect(restarted.checksumChoice).toEqual(store.checksumChoice);
+    expect(restarted.romIsAltered).toBe(true);
+    expect(textOf(restarted, firstKey)).toBe('OK');
+    // The same bytes, also where add() put the new string
+    expect(saved(restarted, 'leave')).toEqual(before);
+    restarted.undo();
+    expect(textOf(restarted, firstKey)).toBe('OK');
+    expect(textOf(restarted, secondKey)).toBe(entries[1].text);
+  });
+});

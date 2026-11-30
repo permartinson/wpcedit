@@ -1,8 +1,10 @@
-// Tests the file name used when the ROM is downloaded.
+// Tests the file name and the checksum of a downloaded ROM.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { WPCEdit } from 'wpcedit';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { saveDataAsFile } from '../src/helpers/export.js';
+import { romFiles, readRom } from './romFiles.js';
 
 vi.mock('../src/stores/idb.js', () => ({ get: async () => undefined, set: async () => {} }));
 
@@ -17,18 +19,27 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 27, 18, 45)); // 27 November 2026, 18:45
+  saveDataAsFile.mockClear();
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-it('names the downloaded ROM after the file, the time and the checksum', () => {
+it.skipIf(romFiles.length === 0)('names the downloaded ROM after the file, the time and the checksum it has', () => {
+  const name = romFiles[0];
+  const data = readRom(name);
   const store = useMainStore();
-  const data = new Uint8Array(4);
-  store.fileName = 'mm_g11.1_0.rom';
-  store.storedChecksum = 'ABCD';
-  store.currentRomData = data;
-  store.downloadRom();
-  expect(saveDataAsFile).toHaveBeenCalledWith(data, 'mm_g11.1_0_202611271845_csABCD.rom', 'application/octet-stream');
+  store.loadRom(data, name);
+  store.downloadRom('leave');
+  const [saved, fileName, type] = saveDataAsFile.mock.calls[0];
+  expect(saved).toEqual(data);
+  expect(fileName).toBe(`${name.replace(/\.rom$/, '')}_202611271845_cs${store.storedChecksum}.rom`);
+  expect(type).toBe('application/octet-stream');
+
+  // Disabled: the file name has the checksum of the saved file
+  store.downloadRom('disable');
+  const [disabled, disabledName] = saveDataAsFile.mock.calls[1];
+  const stored = WPCEdit.load(disabled).checksum.stored.toString(16).padStart(4, '0').toUpperCase();
+  expect(disabledName).toMatch(new RegExp(`_cs${stored}\\.rom$`));
 });

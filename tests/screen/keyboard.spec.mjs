@@ -166,7 +166,7 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Enter');
     expect((await download).suggestedFilename()).toMatch(/-strings\.json$/);
 
-    // 9. Change the ROM (disable the checksum), then unload it
+    // 9. Change the ROM (disable the checksum), save it, then unload it
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');
@@ -175,7 +175,36 @@ for (const [id, game] of Object.entries(games)) {
     await viewHasLoaded(page, 'Checksum tool');
     await tabTo(page, 'Disable checksum');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('The checksum is now disabled.')).toBeVisible();
+    await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
+
+    // The save dialog suggests what the checksum view chose
+    await tabTo(page, 'Save ROM');
+    await page.keyboard.press('Enter');
+    const saveDialog = page.getByRole('dialog', { name: 'Save ROM' });
+    await expect(saveDialog).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Disable checksum/ })).toBeChecked();
+    await focusStaysInWindow(page);
+    await page.keyboard.press('Escape');
+    await expect(saveDialog).toBeHidden();
+    expect(await focusedName(page)).toBe('Save ROM');
+    await page.keyboard.press('Enter');
+    await expect(saveDialog).toBeVisible();
+    // The arrow keys choose another option
+    const disableOption = page.getByRole('radio', { name: /Disable checksum/ });
+    for (let i = 0; i < 10 && !(await disableOption.evaluate((element) => element === document.activeElement)); i++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(disableOption).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: /Leave as it is/ })).toBeChecked();
+    await expect(saveDialog).toBeVisible();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('radio', { name: /Disable checksum/ })).toBeChecked();
+    await tabTo(page, 'Save');
+    const romDownload = page.waitForEvent('download');
+    await page.keyboard.press('Enter');
+    expect((await romDownload).suggestedFilename()).toMatch(/_cs[0-9A-F]{4}\.rom$/);
+    await expect(saveDialog).toBeHidden();
     await tabTo(page, 'Unload ROM');
     await page.keyboard.press('Enter');
     const warning = page.locator('[role=alertdialog]');

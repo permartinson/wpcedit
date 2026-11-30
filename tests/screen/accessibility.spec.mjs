@@ -42,6 +42,7 @@ const knownViolations = {
   'strings search': [],
   'checksum tool': [],
   'settings': [],
+  'save dialog': [],
   'unload warning': [],
   'error dialog': [],
 };
@@ -121,11 +122,17 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await check(page, 'settings');
   await backToHome(page);
 
-  // Disabling the checksum changes the ROM, so that unloading it warns
+  // Disabling the checksum changes the ROM, so that it can be saved and
+  // unloading it warns
   await openFromHome(page, 'Checksum tool');
   await check(page, 'checksum tool');
   await page.getByRole('button', { name: 'Disable checksum' }).click();
-  await expect(page.getByText('The checksum is now disabled.')).toBeVisible();
+  await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
+  await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
+  await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
+  await check(page, 'save dialog');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.locator('.bar-container').getByRole('button', { name: 'Unload ROM' }).click();
   await expect(page.getByText('You have made modifications to this ROM.')).toBeVisible();
   await check(page, 'unload warning');

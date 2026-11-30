@@ -6,6 +6,7 @@
                     <p v-if="checksumIsValid && fixupBytes!='00FF'" class="label-md text-accent status-msg"><LargeIcon type="check"></LargeIcon> The checksum in this ROM is valid</p>
                     <p v-if="!checksumIsValid && fixupBytes!='00FF'" class="label-md text-accent status-msg" ref="invalid"><LargeIcon type="warning"></LargeIcon> The checksum in this ROM is invalid</p>
                     <p v-if="fixupBytes=='00FF'" class="label-md text-accent status-msg" ref="invalid"><LargeIcon type="info"></LargeIcon> The checksum has been disabled in this ROM</p>
+                    <p v-if="checksumChoice" class="body-sm choice-msg">These are the values the ROM gets when you save it. The ROM you are editing is not changed until then.</p>
                     <div class="info-row">
                         <div class="info-col">
                             <p class="label-sm">Current checksum</p>
@@ -74,9 +75,9 @@
           }
       },
       setup() {
-        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid } = storeToRefs(MainStore);
+        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice } = storeToRefs(MainStore);
         return {
-            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid
+            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice
         }
       },
       beforeRouteEnter() {
@@ -90,7 +91,7 @@
             setTimeout(() => { // we could do this instantly but the delay creates a sense of something processing
                 const result = MainStore.updateChecksum(newVersion);
                 if(result == 1) {
-                    this.checksumFeedbackMsg = 'The checksum was successfully updated!';
+                    this.checksumFeedbackMsg = 'The checksum will be updated when you save the ROM.';
                 } else if (result == 0) {
                     this.checksumFeedbackMsg = 'The version byte matches the current checksum, no need to update';
                 } else {
@@ -103,7 +104,7 @@
             this.disableFeedbackClass = 'hidden';
             setTimeout(() => { // we could do this instantly but the delay creates a sense of something processing
                 if (MainStore.disableChecksum() == 1) {
-                    this.disableFeedbackMsg = 'The checksum is now disabled.';
+                    this.disableFeedbackMsg = 'The checksum will be disabled when you save the ROM.';
                 } else {
                     this.disableFeedbackMsg = 'An error occured while trying to disable.';
                 }
@@ -141,6 +142,10 @@
 .version-input {
     width: 18rem;
     margin-right: var(--space-md);
+}
+.choice-msg {
+    margin-top: var(--space-sm);
+    color: var(--grey8);
 }
 .status-msg {
     display: flex;

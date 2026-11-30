@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The store can change strings, as the ground for editing them in the Strings view: `editString(key, text)` writes new text where a string is (every string that shares the place changes too), `addString(key, text)` writes a longer text in free space and points only this string to it, and `moveString(key, to)` points a string to another string's place. Strings are found by the key of the JSON export, as the ROM was loaded. Every change is a line in a list of changes; `undo()` takes back the last one and `revertAll()` all of them. The ROM as it was loaded and the list are saved in the browser's cache, so the changes are made again when the app is opened later. The ROM being edited is never loaded again while it is edited, since the library keeps track of what has changed.
+- "Save ROM" first opens a dialog that asks what to do with the checksum: Update checksum (suggested when strings have changed), Disable checksum or Leave as it is. It shows the stored and calculated checksum the saved file will get and whether it will be valid. The choice is made on a copy, and the file name has the checksum the saved file has. The dialog is in the accessibility and keyboard screen tests.
+
 ### Changed
 - Updated the WPCEdit.js library from 1.1.0 to 1.2.0, which can change strings (`edit`, `move`, `add`) and maps the free space of a ROM (`rom.space`). The app looks and works the same; the export facit and the screen facit are unchanged.
+- The checksum view no longer changes the ROM and loads it again. "Update checksum" and "Disable checksum" choose what the save dialog suggests, and the view shows the checksum the saved ROM will get.
 
 ## [0.3.0] - 2026-11-30
 
