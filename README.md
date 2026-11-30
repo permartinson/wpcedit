@@ -55,6 +55,7 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 ## Known issues
 
 - Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
+- Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
 - BMP export does not work with some sprite dimensions. All sprites are now exported as full 128x32 frames.
 - Sprite table adress propery is not fully working, seems to generate the same address for all tables.
 

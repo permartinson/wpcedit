@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Primary buttons (orange text) are a shade darker, grey4 instead of grey5, so that the text has enough contrast (4.7:1 instead of 4.2:1). The accessibility test found it when it checked the views with "Save ROM" showing.
 - "Export all as JSON" writes the keys and the SHA-1 of the ROM as it was loaded, also after strings have been changed or moved, so that the file can be imported again. The texts are those of the strings as they are now.
 - The README describes editing and importing strings, and "Edit strings" is no longer on the wishlist.
+- The number of strings and the table address in each table heading are right-aligned.
 
 ## [0.3.0] - 2026-11-30
 
