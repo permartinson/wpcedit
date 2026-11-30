@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated the WPCEdit.js library from 1.1.0 to 1.2.0, which can change strings (`edit`, `move`, `add`) and maps the free space of a ROM (`rom.space`). The app looks and works the same; the export facit and the screen facit are unchanged.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
