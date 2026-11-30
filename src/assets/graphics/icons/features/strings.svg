@@ -1,9 +1,10 @@
 <svg width="116" height="116" viewBox="0 0 116 116" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="24" y="36" width="68" height="44" rx="4" stroke="#FA8802" stroke-width="3"/>
-<path d="M33 49H72" stroke="#FA8802" stroke-width="3"/>
-<path d="M33 58H83" stroke="#FA8802" stroke-width="3"/>
-<path d="M33 67H60" stroke="#FA8802" stroke-width="3"/>
-<path d="M66 63V71" stroke="#FA8802" stroke-width="1.5"/>
-<path d="M58 29V21" stroke="#FA8802" stroke-width="1.5"/>
-<path d="M58 95V87" stroke="#FA8802" stroke-width="1.5"/>
+<rect x="11.75" y="42.75" width="92.5" height="30.5" rx="3.25" stroke="#FA8802" stroke-width="1.5"/>
+<path d="M35.5 43.25V73.25" stroke="#FA8802" stroke-width="1.5"/>
+<path d="M57.5 43.25V73.25" stroke="#FA8802" stroke-width="1.5"/>
+<path d="M81.5 43.25V73.25" stroke="#FA8802" stroke-width="1.5"/>
+<path d="M18 51.3882V50H29.1294V51.3882H24.3294V66H22.8V51.3882H18Z" fill="#FA8802"/>
+<path d="M48.1583 66H46.6289V50H48.1583V66Z" fill="#FA8802"/>
+<path d="M73.5086 64.6118V66H65.0615V50H66.5909V64.6118H73.5086Z" fill="#FA8802"/>
+<path d="M87.549 51.3882V50H98.6784V51.3882H93.8784V66H92.349V51.3882H87.549Z" fill="#FA8802"/>
 </svg>
