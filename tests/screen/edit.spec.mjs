@@ -153,3 +153,69 @@ test('a language that shares its text follows the one it shares it with', async 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('strings are imported from a JSON file, as one change', async ({ page }) => {
+  test.skip(!romName, `no ROM files found in ${romFolder}`);
+  const rom = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName))));
+  const json = rom.strings.toJSON();
+  // Two plain English strings that no other string shares: one shorter,
+  // one longer, and a key that isn't in the ROM
+  const entries = json.tables.find((t) => t.source === 'game' && t.group === 0 && t.language === 0).entries;
+  const game = rom.strings.table('game', 0, 0);
+  const plain = entries.filter((e) => e.length >= 6 && /^[A-Z ]+$/.test(e.text) && rom.strings.usages(game.entries[e.index]).length === 1);
+  const [short, long] = plain;
+  const longText = long.text + ' AND MORE';
+  short.text = 'OK';
+  long.text = longText;
+  entries.push({ key: 'game/9/9/999', text: 'NOPE' });
+
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', join(romFolder, romName));
+  await page.getByRole('button', { name: 'I understand and agree' }).click();
+  await page.locator('.navigation').getByText('Strings').click();
+  await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import from JSON' }).click();
+  await (await chooser).setFiles({ name: 'changed-strings.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+  // The window is named after the file, and shows how far it has come
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'changed-strings.json' })).toBeVisible();
+  await expect(dialog.getByText('1 string gets a new text in the place it has.')).toBeVisible();
+  await expect(dialog.getByText(/^1 string gets a longer text, or a text of its own, written in free space: \d+ bytes in page 0x/)).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: '1 string is left out' })).toBeVisible();
+  await expect(dialog.getByRole('cell', { name: 'game/9/9/999' })).toBeVisible();
+  await expect(dialog.getByText('another ROM')).toHaveCount(0);
+  // Nothing has changed before Import is pressed
+  await expect(page.getByText('0 changes')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Start import' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+  const rowOf = (index) => page.locator('.string-table tr', { has: page.getByRole('button', { name: new RegExp(`^Edit string ${hex4(index)}:`) }) });
+  await expect(rowOf(short.index)).toContainText('OK');
+  await expect(rowOf(long.index)).toContainText(longText);
+
+  // One Undo takes the whole import back
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('0 changes')).toBeVisible();
+  await expect(rowOf(long.index)).not.toContainText('AND MORE');
+
+  // A file from another ROM gives a warning, and can still be imported
+  json.rom.sha1 = '0'.repeat(40);
+  const chooser2 = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import from JSON' }).click();
+  await (await chooser2).setFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+  await expect(dialog.getByText(/exported from another ROM/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Start import' }).click();
+  await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+
+  // Not a strings file
+  const chooser3 = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import from JSON' }).click();
+  await (await chooser3).setFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+  await expect(dialog.getByRole('alert')).toContainText('not a strings file');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+});

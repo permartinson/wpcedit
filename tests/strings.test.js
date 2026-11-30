@@ -1,5 +1,6 @@
 // Tests for the strings view: the helpers that name tables and number
 // strings, the dimmed codes, the search, and the store with real ROMs.
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useMainStore } from '../src/stores/mainStore.js';
@@ -107,14 +108,16 @@ describe('strings in the store', () => {
       }
     });
 
-    it('exports all strings as JSON', () => {
-      store.exportStrings();
+    it('exports all strings as JSON', async () => {
+      await store.exportStrings();
       expect(saveDataAsFile).toHaveBeenCalledTimes(1);
       const [text, fileName, type] = saveDataAsFile.mock.calls[0];
       expect(fileName).toBe(name.replace(/\.[^/.]+$/, '') + '-strings.json');
       expect(type).toBe('application/json');
       const json = JSON.parse(text);
       expect(json.format).toBe('wpcedit-strings');
+      // The SHA-1 of the loaded ROM, as the library writes it
+      expect(json.rom.sha1).toBe(createHash('sha1').update(readRom(name)).digest('hex'));
       expect(json.languages).toBe(store.stringLanguages);
       expect(json.tables.length).toBe(store.getStringTables(0).length + (store.stringLanguages - 1) * store.getStringTables(0).filter((t) => t.language !== null).length);
     });

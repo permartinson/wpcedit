@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { WPCEdit } from 'wpcedit';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -41,6 +42,7 @@ const knownViolations = {
   'strings': [],
   'strings search': [],
   'edit string dialog': [],
+  'import strings dialog': [],
   'checksum tool': [],
   'settings': [],
   'save dialog': [],
@@ -121,6 +123,18 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await expect(page.getByRole('dialog', { name: /^Edit string/ })).toBeVisible();
   await check(page, 'edit string dialog');
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // The import report, with a changed text and one that is left out
+  const json = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName)))).strings.toJSON();
+  json.tables[0].entries[1].text = 'OK';
+  json.tables[0].entries.push({ key: 'game/9/9/999', text: 'NOPE' });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import from JSON' }).click();
+  await (await chooser).setFiles({ name: 'strings.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+  const importDialog = page.getByRole('dialog', { name: 'strings.json' });
+  await expect(importDialog.getByRole('button', { name: 'Start import' })).toBeVisible();
+  await check(page, 'import strings dialog');
+  await importDialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await backToHome(page);
 

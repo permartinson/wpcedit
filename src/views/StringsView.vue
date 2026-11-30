@@ -16,6 +16,10 @@
                         <div class="control export">
                             <StandardButton size="small" @click="exportStrings">Export all as JSON</StandardButton>
                         </div>
+                        <div class="control export">
+                            <StandardButton size="small" @click="chooseImport">Import from JSON</StandardButton>
+                            <input ref="importFile" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" @change="importChosen">
+                        </div>
                     </div>
 
                     <div class="edit-controls">
@@ -51,6 +55,7 @@
                     <div ref="more" class="more" v-if="shownRows < stringCount"></div>
                 </template>
                 <EditStringDialog :show="editing !== null" :string="editing" @close="closeEdit"></EditStringDialog>
+                <ImportStringsDialog :file="importing" @close="closeImport"></ImportStringsDialog>
             </div>
         </div>
     </div>
@@ -63,6 +68,7 @@
     import StringText from '../components/ui/strings/StringText.vue';
     import CheckBox from '../components/ui/CheckBox.vue';
     import EditStringDialog from '../components/ui/modals/EditStringDialog.vue';
+    import ImportStringsDialog from '../components/ui/modals/ImportStringsDialog.vue';
     import store from "../stores/store.js";
     import { ref } from 'vue';
     import { storeToRefs } from 'pinia';
@@ -86,14 +92,17 @@
         StandardButton,
         StringText,
         CheckBox,
-        EditStringDialog
+        EditStringDialog,
+        ImportStringsDialog
       },
       data() {
         return {
           query: '',
           onlyChanged: false,
           // { key, table, entry } of the string in the edit window, or null
-          editing: null
+          editing: null,
+          // The JSON file being imported, or null
+          importing: null
         }
       },
       setup() {
@@ -221,6 +230,16 @@
         closeEdit() {
           this.editing = null;
         },
+        chooseImport() {
+          this.$refs.importFile.value = '';
+          this.$refs.importFile.click();
+        },
+        importChosen(event) {
+          this.importing = event.target.files?.[0] ?? null;
+        },
+        closeImport() {
+          this.importing = null;
+        },
         undo() {
           MainStore.undo();
         },
@@ -298,6 +317,7 @@
     padding-top: var(--space-sm);
 }
 .group-count {
+    float: right;
     font-weight: 300;
     color: var(--grey8);
 }

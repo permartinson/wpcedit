@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia';
+import { toRaw } from 'vue';
 import { WPCEdit, DmdImage } from 'wpcedit';
 import { useStorage } from '@vueuse/core';
 import { set, get } from "./idb.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
-import { textByteLength } from "../helpers/strings.js";
+import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
 
 // The loaded ROM (a Rom from WPCEdit.load). It is kept outside the store's
 // state, so that Vue does not make the decoded data reactive. It is the
@@ -40,6 +41,21 @@ function findString(key) {
 function pointerKey(pointer) {
     return keyByPointer.get(pointer) ?? null;
 }
+
+// The SHA-1 of the ROM as it was loaded, in hex, as in the JSON export
+let originalSha1 = null;
+
+// Lets the browser draw and handle input between parts of a long task,
+// such as an import
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// How many changes an import makes, and how many strings it compares,
+// between pauses
+const changesPerPause = 5;
+const stringsPerPause = 250;
+
+// The version of the JSON export that the import reads
+const importVersion = 1;
 
 // The characters the game's own strings use (0x20-0x7E), as the ROM was
 // loaded
@@ -265,6 +281,7 @@ export const useMainStore = defineStore('mainStore', {
                 }
             }
             keyByPointer = new Map([...pointerByKey].map(([key, pointer]) => [pointer, key]));
+            originalSha1 = null;
             romCharacters = new Set();
             for (const table of rom.strings.tables()) {
                 for (const entry of table.entries) {
@@ -494,6 +511,7 @@ export const useMainStore = defineStore('mainStore', {
             rom = null;
             pointerByKey = new Map();
             keyByPointer = new Map();
+            originalSha1 = null;
             this.changes = [];
             this.checksumChoice = null;
             set('romEdits',null);
@@ -597,13 +615,183 @@ export const useMainStore = defineStore('mainStore', {
         setStringLanguage(language) {
             this.stringLanguage = language;
         },
-        // Downloads all string tables as JSON (rom.strings.toJSON() in the library)
-        exportStrings() {
+        // Downloads all string tables as JSON (rom.strings.toJSON() in the
+        // library), with the texts as they are now. The keys and the SHA-1
+        // are those of the ROM as it was loaded, so that the file can be
+        // imported again also after strings have been moved.
+        async exportStrings() {
             if(!rom) {
                 return;
             }
             const nameWithoutExtension = this.fileName.replace(/\.[^/.]+$/, "");
-            saveDataAsFile(JSON.stringify(rom.strings, null, 1), nameWithoutExtension + "-strings.json", 'application/json');
+            saveDataAsFile(JSON.stringify(await this.stringsJSON(), null, 1), nameWithoutExtension + "-strings.json", 'application/json');
+        },
+        async stringsJSON() {
+            const json = rom.strings.toJSON();
+            json.rom.sha1 = await this.originalSha1();
+            for (const table of json.tables) {
+                for (const entry of table.entries) {
+                    entry.key = pointerKey(entry.pointerAddress) ?? entry.key;
+                }
+            }
+            return json;
+        },
+        // The SHA-1 of the ROM as it was loaded, worked out by the library
+        // the same way as in the export (crypto.subtle is not used, since
+        // it is missing when the app isn't served over https or localhost)
+        async originalSha1() {
+            originalSha1 ??= WPCEdit.load(new Uint8Array(toRaw(this.currentRomData))).strings.toJSON().rom.sha1;
+            return originalSha1;
+        },
+        // Reads a JSON file of strings (as the export writes it) and works
+        // out what importing it would do, without changing anything. Returns
+        // { error } if the file can't be read, otherwise a report:
+        // { otherRom, unchanged, inPlace, moved, split, upperCased, pages:
+        // [{ page, bytes }], errors: [{ key, text, msg }], changes }. The
+        // changes are made, to see that they work, and then taken back.
+        async prepareImport(json, onProgress = () => {}) {
+            if (!rom) {
+                return { error: 'No ROM is loaded.' };
+            }
+            if (json?.format !== 'wpcedit-strings' || !Array.isArray(json.tables)) {
+                return { error: 'This is not a strings file from WPC Edit (made with "Export all as JSON").' };
+            }
+            if (typeof json.version !== 'number' || json.version > importVersion) {
+                return { error: `The file is in version ${json.version} of the format, which this version of WPC Edit can't read. It reads version ${importVersion}.` };
+            }
+            const report = {
+                otherRom: json.rom?.sha1 !== await this.originalSha1(),
+                unchanged: 0,
+                inPlace: 0,
+                moved: 0,
+                split: 0,
+                upperCased: 0,
+                pages: [],
+                errors: [],
+                changes: []
+            };
+            const byKey = stringsByKey();
+            // The texts that change, after the same check as in the edit dialog
+            const texts = new Map();
+            const total = json.tables.reduce((sum, table) => sum + (table?.entries?.length ?? 0), 0);
+            let compared = 0;
+            for (const table of json.tables) {
+                for (const item of table?.entries ?? []) {
+                    if (compared++ % stringsPerPause === 0) {
+                        onProgress(compared - 1, total, 'strings compared');
+                        await pause();
+                    }
+                    const { key, text } = item ?? {};
+                    if (typeof key !== 'string' || typeof text !== 'string') {
+                        report.errors.push({ key: String(key ?? '?'), text: String(text ?? ''), msg: 'It has no key or no text.' });
+                        continue;
+                    }
+                    const entry = byKey.get(key);
+                    if (!entry) {
+                        report.errors.push({ key, text, msg: 'There is no such string in this ROM.' });
+                        continue;
+                    }
+                    if (text === entry.text) {
+                        report.unchanged++;
+                        continue;
+                    }
+                    if (textByteLength(text) === null) {
+                        report.errors.push({ key, text, msg: 'It has a code that is not finished: \\x and two hex digits.' });
+                        continue;
+                    }
+                    if (/\\x00/i.test(text.replace(/\\\\/g, ''))) {
+                        report.errors.push({ key, text, msg: 'It has the code \\x00, which would end the text.' });
+                        continue;
+                    }
+                    const clean = checkText(text, romCharacters, !hasLowerCase(entry.text));
+                    if (clean.invalid.length > 0) {
+                        report.errors.push({ key, text, msg: `It has ${clean.invalid.length == 1 ? 'a character' : 'characters'} the game can't show: ${clean.invalid.join(' ')}` });
+                        continue;
+                    }
+                    if (clean.text === entry.text) {
+                        report.unchanged++;
+                        continue;
+                    }
+                    if (clean.text !== text) {
+                        report.upperCased++;
+                    }
+                    texts.set(key, clean.text);
+                }
+            }
+            // The changes, place by place (see planTexts above)
+            const { changes: planned, split } = planTexts(texts, byKey);
+            report.split = split;
+            // Made on the working copy, to see what works and how much space it takes
+            const freeBefore = rom.space.summary().pages.map((page) => page.free);
+            const done = [];
+            for (const [index, change] of planned.entries()) {
+                if (index % changesPerPause === 0) {
+                    onProgress(index, planned.length, 'changes checked');
+                    await pause();
+                }
+                stepsDone = 0;
+                try {
+                    applyChange(change);
+                    done.push(change);
+                } catch (error) {
+                    for (const key of [change.key, ...(change.also ?? [])]) {
+                        report.errors.push({ key, text: change.text, msg: error.message });
+                    }
+                    // Some of its steps were done: build the copy again
+                    if (stepsDone > 0) {
+                        rebuild([...this.changes, ...done]);
+                    }
+                }
+            }
+            for (const change of done) {
+                const count = 1 + (change.also?.length ?? 0);
+                if (change.type === 'edit') {
+                    report.inPlace += rom.strings.usages(findString(change.key)).length;
+                } else {
+                    report.moved += count;
+                }
+            }
+            rom.space.summary().pages.forEach((page, index) => {
+                const bytes = (freeBefore[index] ?? 0) - page.free;
+                if (bytes > 0) {
+                    report.pages.push({ page: index, bytes });
+                }
+            });
+            rebuild(this.changes);
+            onProgress(planned.length, planned.length, 'changes checked');
+            report.changes = done;
+            return report;
+        },
+        // Makes the changes of a report from prepareImport(), as one change
+        // in the list, so that one Undo takes the whole import back.
+        // onProgress(done, total) is called as the changes are made, with
+        // pauses between, so that the window can show how far it has come.
+        async importStrings(report, onProgress = () => {}) {
+            if (!report?.changes?.length) {
+                return { error: true, msg: 'There is nothing to import.' };
+            }
+            if (!rom) {
+                return { error: true, msg: 'No ROM is loaded.' };
+            }
+            const changes = report.changes;
+            for (const [index, change] of changes.entries()) {
+                if (index % changesPerPause === 0) {
+                    onProgress(index, changes.length, 'changes made');
+                    await pause();
+                }
+                stepsDone = 0;
+                try {
+                    applyChange(change);
+                } catch (error) {
+                    // Take back what was done of the import
+                    rebuild(this.changes);
+                    return { error: true, msg: error.message };
+                }
+            }
+            onProgress(changes.length, changes.length, 'changes made');
+            this.changes.push(changes.length === 1 ? changes[0] : { type: 'group', changes });
+            this.afterChange();
+            return { error: false, msg: '' };
         },
         resetWarnings() {
             this.warnings.load = 0;

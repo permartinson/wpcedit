@@ -164,7 +164,29 @@ for (const [id, game] of Object.entries(games)) {
     await tabTo(page, 'Export all as JSON');
     const download = page.waitForEvent('download');
     await page.keyboard.press('Enter');
-    expect((await download).suggestedFilename()).toMatch(/-strings\.json$/);
+    const exported = await download;
+    expect(exported.suggestedFilename()).toMatch(/-strings\.json$/);
+
+    // Import the file again: nothing changes, so there is only Close. Esc
+    // closes the window and focus goes back to the button
+    const exportedFile = await exported.path(); // when the download is done
+    await tabTo(page, 'Import from JSON');
+    // Enter opens the file chooser (the button clicks the file field). The
+    // chooser is the system's own window, so the file is given to the
+    // field directly: Playwright doesn't always see the chooser open after
+    // a download.
+    const jsonField = page.locator('input[type=file][accept*=json]');
+    await jsonField.evaluate((field) => field.addEventListener('click', () => { field.dataset.clicked = 'yes'; }, { once: true }));
+    await page.keyboard.press('Enter');
+    await expect(jsonField).toHaveAttribute('data-clicked', 'yes');
+    await jsonField.setInputFiles(exportedFile);
+    const importDialog = page.getByRole('dialog');
+    await expect(importDialog.getByText('There is nothing to import.')).toBeVisible();
+    await expect(importDialog.getByRole('button', { name: 'Start import' })).toHaveCount(0);
+    await focusStaysInWindow(page);
+    await page.keyboard.press('Escape');
+    await expect(importDialog).toBeHidden();
+    expect(await focusedName(page)).toBe('Import from JSON');
 
     // Edit a string: the window opens with focus in the text field, Esc
     // closes it and focus goes back to the button

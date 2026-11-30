@@ -5,7 +5,9 @@ A web app for accessing contents of WPC Pinball ROM files. Built on the WPCEdit.
 
 The app is configured as a PWA, which means it may be used as a desktop app if the browser supports it (see for example https://support.google.com/chrome_webstore/answer/3060053?hl=en).  
 
-This is an updated version of Garrett Lee's original WPC Edit software, now built as a web app instead of the original Windows-only app. The user interface has been completely revised and now offers a complete overview of the DMD graphics. The user does no longer have to step through all frames to get to a specific one. The app also includes a checksum editor, and a list of the game's strings (texts) in every language, with search and export as JSON.
+This is an updated version of Garrett Lee's original WPC Edit software, now built as a web app instead of the original Windows-only app. The user interface has been completely revised and now offers a complete overview of the DMD graphics. The user does no longer have to step through all frames to get to a specific one. The app also includes a checksum editor, and a list of the game's strings (texts) in every language, with search, export and import as JSON.
+
+The strings can be edited. A text that fits is written where it is; a longer text is written in free space in the same part of the ROM, which the WPCEdit.js library marks so that it is known again when the saved ROM is loaded. Every change can be undone, and the changes are kept in the browser until the ROM is unloaded. A changed text file can be imported again: the app first shows what the import will do, and the whole import is one change. When the ROM is saved, you choose whether the checksum is updated (suggested), disabled or left as it is.
 
 ## Development
 
@@ -49,10 +51,10 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 ## Feature wishlist
 
 - Include a hex editor
-- Edit strings
 
 ## Known issues
 
+- Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
 - BMP export does not work with some sprite dimensions. All sprites are now exported as full 128x32 frames.
 - Sprite table adress propery is not fully working, seems to generate the same address for all tables.
 
