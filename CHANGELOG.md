@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `src/helpers/aseprite.js` reads and writes Aseprite files (phase F, the ground for exporting and importing images): the header, layers, cels (raw, compressed and linked), palettes (the new palette chunk and the old one that Aseprite 1.3.5 writes when no color has alpha), user data with text, color and properties, and several frames. Tags, slices, tilemaps and other chunks are skipped. Files are written with indexed colors; RGBA and grayscale files can be read, and `indexedPixels()` turns their colors into palette indices. `layerImage()` places a cel in the sprite. zlib comes from the browser (`CompressionStream`), so no package is added. Checked with Vitest, and by reading ten files from Aseprite's own test sprites (indexed, RGBA, groups, linked cels, tags, slices, properties), writing the indexed ones again and comparing every layer in every frame.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added
