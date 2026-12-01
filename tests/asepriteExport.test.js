@@ -25,6 +25,21 @@ function celOf(sprite, frame) {
   return sprite.frames[frame].cels[0];
 }
 
+// What Aseprite shows in a frame: every layer, the upper ones on top
+function composite(sprite, frame) {
+  const pixels = new Uint8Array(sprite.width * sprite.height);
+  sprite.layers.forEach((_, layer) => {
+    if (sprite.frames[frame].cels.some((c) => c.layer === layer)) {
+      layerImage(sprite, frame, layer).forEach((p, i) => {
+        if (p !== 0) {
+          pixels[i] = p;
+        }
+      });
+    }
+  });
+  return pixels;
+}
+
 function framePixels(sprite, frame) {
   const cel = celOf(sprite, frame);
   return Uint8Array.from({ length: cel.width * cel.height }, (_, i) => cel.pixels[i]);
@@ -89,65 +104,109 @@ describe('Aseprite export of every ROM', () => {
       expect(store.loadRom(readRom(name), name).error).toBeFalsy();
     });
 
-    it('exports a range of full frame images as frames, with masks', async () => {
+    // A range of images with a mask in it, if the ROM has any
+    function maskedRange(length) {
       const count = store.maxFullFrameIndex;
-      // A range with masked images, if the ROM has any
-      let start = 0;
       for (let i = 0; i < count; i++) {
         const image = store.getFullFrameImageAt(i);
         if (image.mask?.some((m) => m) && !image.xorFlags?.some((f) => f)) {
-          start = Math.max(0, i - 2);
-          break;
+          const start = Math.max(0, Math.min(i - 2, count - length));
+          return Array.from({ length: Math.min(length, count - start) }, (_, n) => start + n);
         }
       }
-      const indices = Array.from({ length: Math.min(6, count - start) }, (_, i) => start + i);
+      return Array.from({ length: Math.min(length, count) }, (_, n) => n);
+    }
+
+    it('exports a range of full frame images as frames, stacked in layers when there are masks', async () => {
+      const indices = maskedRange(6);
       const sprite = await roundTrip(await store.asepriteFullFrames(indices));
 
       expect(sprite.userData.properties).toMatchObject({ format: FORMAT, version: 1, kind: 'fullFrame', shades: 2, rom: { name } });
       expect(sprite.userData.properties.rom.sha1).toMatch(/^[0-9a-f]{40}$/);
       expect(sprite).toMatchObject({ width: 128, height: 32, transparentIndex: 0, grid: { width: 8, height: 8 } });
       expect(sprite.frames.length).toBe(indices.length);
+      const masked = indices.some((index) => store.getFullFrameImageAt(index).mask?.some((m) => m));
+      const stacked = sprite.userData.properties.stacked;
+      if (masked) {
+        expect(stacked).toBe(true);
+      }
+      if (stacked) {
+        // Frame f shows the layers 0 to f; only layer f has a cel of its own
+        expect(sprite.layers.map((l) => l.name)).toEqual(indices.map((index) => `Image ${index}`));
+        sprite.frames.forEach((frame, f) => {
+          expect(frame.cels.map((c) => c.layer)).toEqual(Array.from({ length: f + 1 }, (_, l) => l));
+          frame.cels.forEach((c) => expect(c.linkedFrame).toBe(c.layer === f ? undefined : c.layer));
+        });
+      } else {
+        expect(sprite.layers.length).toBe(1);
+      }
 
+      // The first frame is the image as it is, transparent where it skips
+      const first = store.getFullFrameImageAt(indices[0]);
+      if (!first.xorFlags?.some((f) => f)) {
+        expect(Array.from(celPlanes(layerImage(sprite, 0, 0), 2).mask)).toEqual(Array.from(maskPixels(first.mask)));
+      }
+      // Each frame, with the layers below it, shows what the game shows when
+      // the images are drawn on top of each other from an empty display
+      let display = emptyFrame();
       indices.forEach((index, frame) => {
         const image = store.getFullFrameImageAt(index);
-        const cel = celOf(sprite, frame);
+        const layer = stacked ? frame : 0;
+        const cel = sprite.frames[frame].cels.find((c) => c.layer === layer);
         expect(cel.userData.properties).toMatchObject({ image: index, address: image.address, encoding: image.encoding });
-        const { plane0, mask } = celPlanes(framePixels(sprite, frame), 2);
-        if (cel.userData.properties.xor) {
-          const shown = store.mergePlanes(emptyFrame(), image);
-          expect(Array.from(plane0)).toEqual(Array.from(planePixels(shown.planes[0])));
-          return;
-        }
-        const pixels = planePixels(image.planes[0]);
-        const imageMask = maskPixels(image.mask);
-        for (let i = 0; i < pixels.length; i++) {
-          if (!imageMask[i] && !mask[i]) {
-            expect(plane0[i]).toBe(pixels[i]);
-          }
-        }
-        if (!image.xorFlags?.some((f) => f)) {
-          expect(Array.from(mask)).toEqual(Array.from(imageMask));
-        }
+        display = store.mergePlanes(stacked ? display : emptyFrame(), image);
+        const { plane0 } = celPlanes(composite(sprite, frame), 2);
+        expect(Array.from(plane0), `frame ${frame}`).toEqual(Array.from(planePixels(display.planes[0])));
       });
     });
 
-    it('exports an image that flips pixels with XOR as it looks on an empty display, marked xor', async () => {
+    it('exports a range in four shades with "Blend with", two images after each other in each frame', async () => {
+      const indices = maskedRange(6);
+      const sprite = await roundTrip(await store.asepriteFullFrames(indices, { blend: true }));
+      expect(sprite.userData.properties.shades).toBe(4);
+      expect(sprite.frames.length).toBe(Math.ceil(indices.length / 2));
+      const stacked = sprite.userData.properties.stacked;
+      // Each plane is drawn on its own, as in the game
+      let display0 = emptyFrame();
+      let display1 = emptyFrame();
+      sprite.frames.forEach((frame, f) => {
+        const index = indices[f * 2];
+        display0 = store.mergePlanes(stacked ? display0 : emptyFrame(), store.getFullFrameImageAt(index));
+        display1 = store.mergePlanes(stacked ? display1 : emptyFrame(), store.getFullFrameImageAt(index + 1));
+        const shown = celPlanes(composite(sprite, f), 4);
+        expect(Array.from(shown.plane0), `frame ${f}, plane 0`).toEqual(Array.from(planePixels(display0.planes[0])));
+        expect(Array.from(shown.plane1), `frame ${f}, plane 1`).toEqual(Array.from(planePixels(display1.planes[0])));
+        const layer = stacked ? f : 0;
+        const cel = frame.cels.find((c) => c.layer === layer);
+        expect(cel.userData.properties).toMatchObject({ image: index, blend: index + 1 });
+      });
+    });
+
+    it('exports an XOR image with the skipped pixels transparent and the flipped ones lit', async () => {
       let index = -1;
       for (let i = 0; i < store.maxFullFrameIndex && index < 0; i++) {
-        const image = store.getFullFrameImageAt(i);
-        if (image.xorFlags?.some((f, b) => f && image.xor?.[b])) {
+        if (store.getFullFrameImageAt(i).xorFlags?.some((f) => f)) {
           index = i;
         }
       }
       if (index < 0) {
-        return; // no such image in this ROM
+        return; // no XOR image in this ROM
       }
+      const image = store.getFullFrameImageAt(index);
       const sprite = await roundTrip(await store.asepriteFullFrames([index]));
-      expect(celOf(sprite, 0).userData.properties).toMatchObject({ image: index, xor: true });
-      const shown = store.mergePlanes(emptyFrame(), store.getFullFrameImageAt(index)).planes[0];
       const { plane0, mask } = celPlanes(framePixels(sprite, 0), 2);
-      expect(Array.from(plane0)).toEqual(Array.from(planePixels(shown)));
-      expect(mask.every((m) => m === 0)).toBe(true);
+      const flips = image.xorFlags.some((f, b) => f & image.xor[b]);
+      expect(Boolean(celOf(sprite, 0).userData.properties.xor)).toBe(flips);
+      for (let i = 0; i < plane0.length; i++) {
+        const byte = (i >> 7) * 16 + ((i & 127) >> 3);
+        const bit = 1 << (i & 7);
+        if (image.xorFlags[byte] & bit) {
+          expect(mask[i]).toBe(image.xor[byte] & bit ? 0 : 1);
+        }
+      }
+      // On an empty display it shows what the game shows
+      const shown = planePixels(store.mergePlanes(emptyFrame(), image).planes[0]);
+      expect(Array.from(plane0)).toEqual(Array.from(shown));
     });
 
     it('exports the image window in four shades with "Blend with", and merged images as shown', async () => {
@@ -179,7 +238,7 @@ describe('Aseprite export of every ROM', () => {
       expect(two.mask.every((m) => m === 0)).toBe(true);
     });
 
-    it('exports every font and sprite table, each glyph in its own size', async () => {
+    it('exports every font and sprite table as a sprite map, each glyph in its own size', async () => {
       for (const [table, indices] of store.spriteTableMap.entries()) {
         const glyphs = indices.map((index) => [index, store.getSpriteAt(table, index)]).filter(([, g]) => g.width > 0 && g.height > 0 && g.address !== -1);
         if (glyphs.length === 0) {
@@ -187,26 +246,27 @@ describe('Aseprite export of every ROM', () => {
           continue;
         }
         const sprite = await roundTrip(await store.asepriteFont(table));
-        expect(sprite.userData.properties).toMatchObject({ kind: 'font', table });
-        const shades = sprite.userData.properties.shades;
-        expect(sprite.width).toBe(Math.max(...glyphs.map(([, g]) => g.width)));
-        expect(sprite.height).toBe(Math.max(...glyphs.map(([, g]) => g.height)));
-        const byGlyph = new Map(sprite.frames.map((frame, f) => [frame.cels[0].userData.properties.glyph, f]));
+        const { properties } = sprite.userData;
+        expect(properties).toMatchObject({ kind: 'font', table, layout: 'map' });
+        expect(sprite.frames.length).toBe(1);
+        expect(sprite.width).toBeLessThanOrEqual(Math.max(200, ...glyphs.map(([, g]) => g.width)));
+        const image = layerImage(sprite, 0, 0);
+        const places = new Map(properties.glyphs.map((place) => [place.glyph, place]));
+        expect([...places.keys()]).toEqual(glyphs.map(([index]) => index));
         for (const [index, glyph] of glyphs) {
-          const f = byGlyph.get(index);
-          expect(f, `glyph ${index} of table ${table}`).toBeDefined();
-          const cel = celOf(sprite, f);
-          expect([cel.x, cel.y, cel.width, cel.height]).toEqual([0, 0, glyph.width, glyph.height]);
-          const { plane0, plane1 } = celPlanes(framePixels(sprite, f), shades);
+          const place = places.get(index);
+          expect([place.width, place.height]).toEqual([glyph.width, glyph.height]);
+          const cut = new Uint8Array(glyph.width * glyph.height);
+          for (let y = 0; y < glyph.height; y++) {
+            cut.set(image.subarray((place.y + y) * sprite.width + place.x, (place.y + y) * sprite.width + place.x + glyph.width), y * glyph.width);
+          }
+          const { plane0, plane1, mask } = celPlanes(cut, properties.shades);
+          expect(mask.every((m) => m === 0), `glyph ${index} of table ${table} overlaps another`).toBe(true);
           expect(Array.from(plane0)).toEqual(Array.from(glyph.toPixels(0)));
           if (glyph.planes.length > 1) {
             expect(Array.from(plane1)).toEqual(Array.from(glyph.toPixels(1)));
           }
         }
-        // layerImage() places the glyph in the top left corner
-        const [firstIndex, first] = glyphs[0];
-        const placed = layerImage(sprite, byGlyph.get(firstIndex), 0);
-        expect(placed[0]).toBe(celIndices({ plane0: first.toPixels(0), plane1: shades === 4 ? (first.planes[1] ? first.toPixels(1) : new Uint8Array(first.width * first.height)) : null })[0]);
       }
     });
   });

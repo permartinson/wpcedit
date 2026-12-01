@@ -7,7 +7,7 @@ import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
 import { writeAseprite } from "../helpers/aseprite.js";
-import { dmdSprite, maskPixels, planePixels } from "../helpers/dmdAseprite.js";
+import { dmdSprite, maskPixels, planePixels, spriteMap } from "../helpers/dmdAseprite.js";
 
 // The loaded ROM (a Rom from WPCEdit.load). It is kept outside the store's
 // state, so that Vue does not make the decoded data reactive. It is the
@@ -200,20 +200,66 @@ const checksumText = (value) => pad(value.toString(16),4).toUpperCase();
 // the way it looks on an empty display (and marked `xor`, so that the
 // import leaves it out); XOR with the value 0 leaves the display as it is,
 // like the mask.
+// A stacked range: each frame after the first shows the images on top of
+// the frames before, the way the game draws them (each plane on its own,
+// with the mask and XOR of each image, as "Apply on top" in the image
+// window). The layer of the frame keeps only the pixels that change, so
+// layers 1 to N in Aseprite look like frame N in the game. The first frame
+// is kept as it is, transparent where it skips the display.
+function showChanges(frames, indices, blend) {
+    const shown = (image, below) => WPCEdit.mergePlanes(below, image);
+    let plane0 = shown(rom.fullFrames.get(indices[0]), emptyImage());
+    let plane1 = blend ? shown(rom.fullFrames.get(indices[0] + 1), emptyImage()) : null;
+    for (let n = 1; n < frames.length; n++) {
+        const index = indices[n * (blend ? 2 : 1)];
+        const next0 = shown(rom.fullFrames.get(index), plane0);
+        const next1 = blend ? shown(rom.fullFrames.get(index + 1), plane1) : null;
+        const before0 = planePixels(plane0.planes[0]);
+        const after0 = planePixels(next0.planes[0]);
+        const before1 = blend ? planePixels(plane1.planes[0]) : null;
+        const after1 = blend ? planePixels(next1.planes[0]) : null;
+        const frame = frames[n];
+        frame.plane0 = after0;
+        if (blend) {
+            frame.plane1 = after1;
+        }
+        frame.mask = after0.map((p, i) => (p === before0[i] && (!blend || after1[i] === before1[i]) ? 1 : 0));
+        plane0 = next0;
+        plane1 = next1;
+    }
+}
+
 function fullFrameForAseprite(index) {
     const image = rom.fullFrames.get(index);
     if (!image) {
         throw new Error(`Image ${index} can't be read.`);
     }
     const properties = { image: index, address: image.address, encoding: image.encoding };
+    const plane = planePixels(image.planes[0]);
+    const mask = maskPixels(image.mask);
     const flags = image.xorFlags;
-    const flips = flags?.some((f, i) => f !== 0 && image.xor?.[i]) ?? false;
-    if (flips) {
-        const shown = WPCEdit.mergePlanes(emptyImage(), image);
-        return { plane: planePixels(shown.planes[0]), mask: null, properties: { ...properties, xor: true } };
+    if (flags?.some((f) => f)) {
+        // Bit by bit: an XOR flag with the XOR bit 0 leaves the display as
+        // it is (transparent), with the XOR bit 1 it flips the pixel (shown
+        // lit, as on an empty display)
+        let flips = false;
+        for (let i = 0; i < plane.length; i++) {
+            const byte = (i >> 7) * 16 + ((i & 127) >> 3);
+            const bit = 1 << (i & 7);
+            if (flags[byte] & bit) {
+                if (image.xor?.[byte] & bit) {
+                    plane[i] = 1;
+                    flips = true;
+                } else {
+                    mask[i] = 1;
+                }
+            }
+        }
+        if (flips) {
+            properties.xor = true;
+        }
     }
-    const mask = image.mask || flags?.some((f) => f) ? Uint8Array.from({ length: 16 * 32 }, (_, i) => (image.mask?.[i] || flags?.[i]) ? 0xff : 0) : null;
-    return { plane: planePixels(image.planes[0]), mask: mask && maskPixels(mask), properties };
+    return { plane, mask: mask.some((m) => m) ? mask : null, properties };
 }
 
 // A glyph for the Aseprite export, or null if it can't be read or is empty
@@ -846,13 +892,32 @@ export const useMainStore = defineStore('mainStore', {
             const nameWithoutExtension = this.fileName.replace(/\.[^/.]+$/, "");
             saveDataAsFile(await writeAseprite(sprite), `${nameWithoutExtension}-${suffix}.aseprite`, 'application/octet-stream');
         },
-        // Full frame images as frames of one file, in two colors
-        async asepriteFullFrames(indices) {
-            const frames = indices.map((index) => {
-                const { plane, mask, properties } = fullFrameForAseprite(index);
-                return { width: 128, height: 32, plane0: plane, mask, properties };
-            });
-            return dmdSprite({ kind: 'fullFrame', shades: 2, rom: await this.asepriteRom(), frames });
+        // Full frame images as frames of one file. With blend, two images
+        // after each other make one frame in four shades (the first 60 %,
+        // the next 40 %), as the image window shows them with "Blend with".
+        // If any image has transparent pixels, each frame gets a layer of
+        // its own, on top of the layers before it (see dmdSprite()).
+        async asepriteFullFrames(indices, { blend = false } = {}) {
+            const frames = [];
+            for (let n = 0; n < indices.length; n += blend ? 2 : 1) {
+                const index = indices[n];
+                const main = fullFrameForAseprite(index);
+                const frame = { width: 128, height: 32, plane0: main.plane, mask: main.mask, properties: main.properties, name: `Image ${index}` };
+                if (blend) {
+                    const blendIndex = index + 1;
+                    const other = fullFrameForAseprite(blendIndex);
+                    frame.plane1 = other.plane;
+                    frame.mask = main.mask && other.mask ? main.mask.map((m, i) => m & other.mask[i]) : null;
+                    frame.properties = { ...main.properties, blend: blendIndex, blendAddress: other.properties.address, blendEncoding: other.properties.encoding, ...(other.properties.xor ? { blendXor: true } : {}) };
+                    frame.name = `Images ${index}+${blendIndex}`;
+                }
+                frames.push(frame);
+            }
+            const stacked = frames.length > 1 && frames.some((frame) => frame.mask);
+            if (stacked) {
+                showChanges(frames, indices, blend);
+            }
+            return dmdSprite({ kind: 'fullFrame', shades: blend ? 4 : 2, rom: await this.asepriteRom(), frames, stacked });
         },
         // The image window: one image in two colors, or with blendIndex
         // two images in four shades (the first 60 %, the other 40 %), as
@@ -884,20 +949,32 @@ export const useMainStore = defineStore('mainStore', {
             return dmdSprite({ kind: 'fullFrame', shades: blendIndex !== null ? 4 : 2, rom: await this.asepriteRom(), frames: [frame] });
         },
         // Glyphs of a font or sprite table, all of them or the ones in
-        // indices, one frame each, in the top left corner. Four shades if
-        // any of them has two planes (bi-color sprites).
+        // indices, side by side in a sprite map (see spriteMap()). Four
+        // shades if any of them has two planes (bi-color sprites).
         async asepriteFont(table, indices = rom.fonts[table]?.indices ?? []) {
-            const frames = indices.map((index) => glyphForAseprite(table, index)).filter((frame) => frame !== null);
-            if (frames.length === 0) {
+            const glyphs = indices.map((index) => glyphForAseprite(table, index)).filter((glyph) => glyph !== null);
+            if (glyphs.length === 0) {
                 throw new Error(`Table ${table} has no glyphs to export.`);
             }
-            const shades = frames.some((frame) => frame.plane1) ? 4 : 2;
+            const shades = glyphs.some((glyph) => glyph.plane1) ? 4 : 2;
             if (shades === 4) {
-                for (const frame of frames) {
-                    frame.plane1 ??= new Uint8Array(frame.plane0.length);
+                for (const glyph of glyphs) {
+                    glyph.plane1 ??= new Uint8Array(glyph.plane0.length);
                 }
             }
-            return dmdSprite({ kind: 'font', shades, rom: await this.asepriteRom(), properties: { table }, frames });
+            return spriteMap({ kind: 'font', shades, rom: await this.asepriteRom(), properties: { table }, glyphs });
+        },
+        // The sprite window as it is shown: the sprite placed in a full
+        // frame image, and with blendIndex the blend sprite too, in four
+        // shades. For looking at, not for import.
+        async asepriteSpriteView({ table, index, x, y, blendIndex = null, blendX = 0, blendY = 0 }) {
+            const placed = (glyphIndex, px, py) => planePixels(WPCEdit.placeInFrame(rom.fonts[table].glyph(glyphIndex), px, py).planes[0]);
+            const frame = { width: 128, height: 32, plane0: placed(index, x, y), properties: { glyph: index, x, y } };
+            if (blendIndex !== null) {
+                frame.plane1 = placed(blendIndex, blendX, blendY);
+                Object.assign(frame.properties, { blendGlyph: blendIndex, blendX, blendY });
+            }
+            return dmdSprite({ kind: 'spriteView', shades: blendIndex !== null ? 4 : 2, rom: await this.asepriteRom(), properties: { table }, frames: [frame] });
         },
         setExportOption(option) {
             this.exportOption = option;

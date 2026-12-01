@@ -43,8 +43,9 @@ test('images and sprite tables are exported as Aseprite files', async ({ page })
   await expect(window).toBeVisible();
   await window.locator('select[name=exportselect]').selectOption('4');
 
-  // "Blend with" is checked from the start: four shades, image 0 and 1
-  const both = await downloaded(page, () => window.getByRole('button', { name: 'Export main and blend plane' }).click());
+  // "Blend with" is checked from the start: one button, four shades, image 0 and 1
+  await expect(window.getByRole('button', { name: 'Export main plane' })).toHaveCount(0);
+  const both = await downloaded(page, () => window.getByRole('button', { name: 'Export blended planes' }).click());
   expect(both.name).toBe(`${base}-image-0-1.aseprite`);
   expect(both.sprite.userData.properties).toMatchObject({ format: 'wpcedit-aseprite', kind: 'fullFrame', shades: 4, rom: { name: romName, sha1: sha1(data) } });
   expect(both.sprite.frames[0].cels[0].userData.properties).toMatchObject({ image: 0, blend: 1 });
@@ -53,18 +54,34 @@ test('images and sprite tables are exported as Aseprite files', async ({ page })
     expect(Array.from(four.plane1)).toEqual(Array.from(planePixels(rom.fullFrames.get(1).planes[0])));
   }
 
-  // The blend plane alone, in two colors
-  const blend = await downloaded(page, () => window.getByRole('button', { name: 'Export blend plane' }).click());
-  expect(blend.name).toBe(`${base}-image-1.aseprite`);
-  expect(blend.sprite.palette.length).toBe(3);
-  expect(blend.sprite.frames[0].cels[0].userData.properties).toMatchObject({ image: 1 });
-
-  // A range of images as frames
-  await window.getByRole('spinbutton', { name: 'First image of the range' }).fill('2');
+  // A range starts at the image shown, and a blended range steps two
+  // images at a time: 2+3 and 4+5
+  await window.getByRole('button', { name: 'Next image' }).click();
+  await window.getByRole('button', { name: 'Next image' }).click();
+  await expect(window.locator('.range-from')).toHaveText('2');
   await window.getByRole('spinbutton', { name: 'Last image of the range' }).fill('5');
+  const pairs = await downloaded(page, () => window.getByRole('button', { name: 'Export range' }).click());
+  expect(pairs.name).toBe(`${base}-images-2-5-blended.aseprite`);
+  expect(pairs.sprite.userData.properties.shades).toBe(4);
+  expect(pairs.sprite.frames.map((frame) => frame.cels.at(-1).userData.properties.image)).toEqual([2, 4]);
+
+  // Without "Blend with": one button per plane, in two colors
+  await window.getByText(/^Blend with index/).click();
+  await expect(window.getByRole('checkbox', { name: /^Blend with/ })).not.toBeChecked();
+  await expect(window.getByRole('button', { name: 'Export blended planes' })).toHaveCount(0);
+  const main = await downloaded(page, () => window.getByRole('button', { name: 'Export main plane' }).click());
+  expect(main.name).toBe(`${base}-image-2.aseprite`);
+  expect(main.sprite.palette.length).toBe(3);
+  const blend = await downloaded(page, () => window.getByRole('button', { name: 'Export blend plane' }).click());
+  expect(blend.name).toBe(`${base}-image-3.aseprite`);
+  expect(blend.sprite.palette.length).toBe(3);
+  expect(blend.sprite.frames[0].cels[0].userData.properties).toMatchObject({ image: 3 });
+
+  // A range of single images, one frame each
   const range = await downloaded(page, () => window.getByRole('button', { name: 'Export range' }).click());
   expect(range.name).toBe(`${base}-images-2-5.aseprite`);
-  expect(range.sprite.frames.map((frame) => frame.cels[0].userData.properties.image)).toEqual([2, 3, 4, 5]);
+  expect(range.sprite.frames.map((frame) => frame.cels.at(-1).userData.properties.image)).toEqual([2, 3, 4, 5]);
+  await window.getByText(/^Blend with index/).click();
   await window.locator('.close-area button').click();
 
   // A whole sprite table
@@ -81,7 +98,10 @@ test('images and sprite tables are exported as Aseprite files', async ({ page })
     const glyph = rom.fonts[tableIndex].glyph(index);
     return glyph && glyph.width > 0 && glyph.height > 0;
   });
-  expect(table.sprite.frames.map((frame) => frame.cels[0].userData.properties.glyph)).toEqual(glyphs);
+  // One sprite map with every glyph placed side by side
+  expect(table.sprite.frames.length).toBe(1);
+  expect(table.sprite.userData.properties.layout).toBe('map');
+  expect(table.sprite.userData.properties.glyphs.map((glyph) => glyph.glyph)).toEqual(glyphs);
   // Back to the first format, which the next test expects
   await window.locator('select[name=exportselect]').selectOption('0');
 });

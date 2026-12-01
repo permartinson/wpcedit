@@ -54,7 +54,7 @@
             </div>
         </div>
         <ModalFooter>
-            <ExportSection @export-main="exportCurrentSprite(0)" @export-blend="exportCurrentSprite(1)" :options="options">
+            <ExportSection @export-main="exportCurrentSprite(0)" @export-blend="exportCurrentSprite(1)" @export-blended="exportBlended()" :options="options" :blended="showBlended">
                 <StandardButton v-if="exportOption == asepriteOption" @click="exportTable()" size="small" class="btn">Export whole table</StandardButton>
                 <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
             </ExportSection>
@@ -79,6 +79,7 @@ import { useMainStore } from '../../../stores/mainStore.js';
 const MainStore = useMainStore(store);
 // The place of 'Aseprite file' in the list of export formats
 const ASEPRITE_OPTION = 4;
+const PNG_OPTION = 0;
 
 export default {
     name: 'SpriteModal',
@@ -146,6 +147,11 @@ export default {
         },
         blendPlaneLabel() {
             return `Blend with index ${this.planeIndices.blend}`;
+        },
+        // PNG and Aseprite save what the display shows, so with "Blend
+        // with" there is one button for the blended sprites
+        showBlended() {
+            return this.doBlend && (this.exportOption == PNG_OPTION || this.exportOption == ASEPRITE_OPTION);
         },
         title() {
             return `Image ${toHex(MainStore.getSpriteAt(this.table,this.planeIndices.current).address,6)}`;
@@ -264,6 +270,25 @@ export default {
                 this.exportError = error.message;
             }
         },
+        // The window as shown: both sprites where they are placed, in four
+        // shades (Aseprite), or the display (PNG)
+        async exportBlended() {
+            if(this.exportOption != ASEPRITE_OPTION) {
+                this.$refs.main.downloadPng();
+                return;
+            }
+            this.exportError = '';
+            const indices = this.planeIndices;
+            try {
+                const sprite = await MainStore.asepriteSpriteView({
+                    table: this.table, index: indices.current, x: this.xOffset0, y: this.yOffset0,
+                    blendIndex: indices.blend, blendX: this.xOffset1, blendY: this.yOffset1,
+                });
+                await MainStore.saveAseprite(sprite, `table-${this.table}-sprite-${indices.current}-${indices.blend}`);
+            } catch(error) {
+                this.exportError = error.message;
+            }
+        },
         exportTable() {
             this.exportAseprite(undefined, `table-${this.table}`);
         },
@@ -276,8 +301,13 @@ export default {
                 this.exportAseprite([index], `table-${this.table}-sprite-${index}`);
                 return;
             }
-            if(this.exportOption == 0) { // png export is handled within the main dmd component:
-                this.$refs.main.downloadPng();
+            if(this.exportOption == PNG_OPTION) { // png export is handled within the main dmd component:
+                if(planeToExport == 1) {
+                    const blend = this.blendImage();
+                    this.$refs.main.downloadPngOf(blend, blend, index);
+                } else {
+                    this.$refs.main.downloadPng();
+                }
             } else if(this.exportOption == 3) { // raw data array export
                 const dataString =  MainStore.exportAsDataArray(MainStore.getSpriteAt(this.table,index).planes[0]);
                 let link = document.createElement("a");

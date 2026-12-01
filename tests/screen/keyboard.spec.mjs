@@ -109,13 +109,11 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('ArrowLeft');
     await expect(title).toHaveText(before);
 
-    // Export as Aseprite: the range fields and the button are reached with
+    // Export as Aseprite: the range field and the button are reached with
     // Tab and the export starts with Enter (the select is changed with
     // selectOption once it has focus, see the strings view below)
     await tabTo(page, 'Export as');
     await page.locator('select[name=exportselect]:focus').selectOption('4');
-    await tabTo(page, 'First image of the range');
-    await page.keyboard.type('3');
     await tabTo(page, 'Last image of the range');
     // Select the old value (Cmd-A on a Mac, Ctrl-A elsewhere)
     await page.keyboard.press('ControlOrMeta+A');
@@ -123,10 +121,10 @@ for (const [id, game] of Object.entries(games)) {
     await tabTo(page, 'Export range');
     const asepriteDownload = page.waitForEvent('download');
     await page.keyboard.press('Enter');
-    expect((await asepriteDownload).suggestedFilename()).toMatch(/-images-\d+-4\.aseprite$/);
+    expect((await asepriteDownload).suggestedFilename()).toMatch(/-images-\d+-4-blended\.aseprite$/);
     await page.locator('select[name=exportselect]').selectOption('0');
     // Esc in a form field belongs to the field, so go to a button first
-    await tabTo(page, 'Export main plane');
+    await tabTo(page, 'Export blended planes');
 
     await page.keyboard.press('Escape');
     await expect(page.locator('[role=dialog]')).toBeHidden();

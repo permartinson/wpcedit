@@ -29,7 +29,9 @@ export default {
   },
   data() {
     return {
-        doExport: false
+        doExport: false,
+        // Other planes to draw for a moment, see downloadPngOf()
+        override: null
     }
   },
   setup() {
@@ -39,6 +41,23 @@ export default {
         }
     },
   methods: {
+    shown0() {
+      return this.override ? this.override[0] : this.image0;
+    },
+    shown1() {
+      return this.override ? this.override[1] : this.image1;
+    },
+    // Saves other planes than the ones shown as a PNG: draws them for a
+    // moment, saves the PNG and draws the shown planes again
+    async downloadPngOf(image0, image1, index) {
+      this.override = [image0, image1];
+      await this.$nextTick();
+      try {
+        await this.downloadPng(index);
+      } finally {
+        this.override = null;
+      }
+    },
     drawImage() {
       // the two styles are made through very different approaces, so they are separated into their own methods:
       if(this.settings.displayStyle == 0) {
@@ -104,7 +123,7 @@ export default {
         }
         const textures = this.dotTextures;
         for (let i = 0; i < this.dots.length; i++) {
-            const level = this.getDotLevel(this.image0,this.image1,i);
+            const level = this.getDotLevel(this.shown0(),this.shown1(),i);
             let texture = textures[0];
             if(level==1) {
                 texture = textures[3];
@@ -141,7 +160,7 @@ export default {
           const offset = DOT_SIZE/2;
           const dotX = (i % 128) * DOT_SIZE;
           const dotY = Math.floor(i / 128) * DOT_SIZE;
-          const dotVal = this.getDotLevel(this.image0,this.image1,i);
+          const dotVal = this.getDotLevel(this.shown0(),this.shown1(),i);
           ctx.beginPath();
           if(style == 1 || style == 3) { // this is circular pixels
             ctx.arc(dotX+offset, dotY+offset, offset*0.9, 0, 2 * Math.PI, false);
@@ -176,43 +195,25 @@ export default {
                 return plasmaDot0;
         }
     },
-    downloadPng() {
+    // Saves the display as a PNG. Returns when the download has started.
+    async downloadPng(index = this.index) {
+      let image;
       if(this.settings.displayStyle == 0) {
         this.pixiApp.render();
         // render the display as a png
-        const promise = this.pixiApp.renderer.plugins.extract.base64();
-        promise.then(
-          (image) => {
-            // generate a hidden link and then trigger it to create the download action
-            let link = document.createElement("a");
-            link.href = image;
-            let filename = "plane.png"
-            if(this.index) {
-              filename = "plane"+this.index+".png";
-            }
-            link.download = filename;
-            link.style.display = "none";
-            document.body.appendChild(link);
-            link.click();
-            link.parentNode.removeChild(link);
-          }
-        )
+        image = await this.pixiApp.renderer.plugins.extract.base64();
       } else {
         // when the image was rendered to a plain canvas, use the built-in .toDataUrl() method
-        const canvas = this.$refs.dmd;
-        const image = canvas.toDataURL('image/png');
-        let link = document.createElement("a");
-        link.href = image;
-        let filename = "plane.png"
-        if(this.index) {
-          filename = "plane"+this.index+".png";
-        }
-        link.download = filename;
-        link.style.display = "none";
-        document.body.appendChild(link);
-        link.click();
-        link.parentNode.removeChild(link);
+        image = this.$refs.dmd.toDataURL('image/png');
       }
+      // generate a hidden link and then trigger it to create the download action
+      const link = document.createElement("a");
+      link.href = image;
+      link.download = index ? "plane"+index+".png" : "plane.png";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
     }
   },
   created() {

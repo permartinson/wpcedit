@@ -64,11 +64,13 @@
             </div>
         </div>
         <ModalFooter>
-            <ExportSection @export-main="exportCurrentFrame(0)" @export-blend="exportCurrentFrame(1)" :options="options" :mainLabel="mainExportLabel">
+            <ExportSection @export-main="exportCurrentFrame(0)" @export-blend="exportCurrentFrame(1)" @export-blended="exportBlended()" :options="options" :blended="showBlended">
                 <div v-if="exportOption == asepriteOption" class="range" role="group" aria-labelledby="fullframe-range-label">
                     <p class="label-sm" id="fullframe-range-label">Images:</p>
-                    <NumeralInput label="First image of the range" :value="rangeFrom()" :min="0" :max="maxFullFrameIndex - 1" :maxlength="5" @input="setRangeFrom"></NumeralInput>
-                    <span class="range-to" aria-hidden="true">to</span>
+                    <!-- The range always starts at the image shown, so only
+                         the last image is chosen -->
+                    <span class="range-from label-sm">{{ rangeFrom() }}</span>
+                    <span class="range-to label-sm">to</span>
                     <NumeralInput label="Last image of the range" :value="rangeTo()" :min="0" :max="maxFullFrameIndex - 1" :maxlength="5" @input="setRangeTo"></NumeralInput>
                     <StandardButton @click="exportRange()" size="small" class="btn">Export range</StandardButton>
                 </div>
@@ -96,6 +98,7 @@ import { useMainStore } from '../../../stores/mainStore.js';
 const MainStore = useMainStore(store);
 // The place of 'Aseprite file' in the list of export formats
 const ASEPRITE_OPTION = 4;
+const PNG_OPTION = 0;
 
 export default {
     name: 'SpriteModal',
@@ -146,8 +149,7 @@ export default {
             exportMainDmd: -1,
             options: options,
             asepriteOption: ASEPRITE_OPTION,
-            // The range for "Export range" (null: from this image)
-            rangeStart: null,
+            // The last image for "Export range", which starts at the image shown
             rangeEnd: null,
             exportError: ''
 
@@ -158,11 +160,10 @@ export default {
         index: Number
     },
     computed: {
-        mainExportLabel() {
-            if(this.exportOption == ASEPRITE_OPTION && this.doBlend) {
-                return 'Export main and blend plane';
-            }
-            return 'Export main plane';
+        // PNG and Aseprite save what the display shows, so with "Blend
+        // with" there is one button for the blended planes
+        showBlended() {
+            return this.doBlend && (this.exportOption == PNG_OPTION || this.exportOption == ASEPRITE_OPTION);
         },
         planeIndices() {
             const currIndex = Math.max(this.index+this.offset,0);
@@ -389,7 +390,7 @@ export default {
             this.merge1Offset = 3;
         },
         rangeFrom() {
-            return this.rangeStart ?? this.planeIndices.current;
+            return this.planeIndices.current;
         },
         rangeTo() {
             return this.rangeEnd ?? Math.min(this.planeIndices.current + 15, this.maxFullFrameIndex - 1);
@@ -398,9 +399,6 @@ export default {
         // reaches this handler too
         rangeValue(value) {
             return value instanceof Event ? null : Number(value);
-        },
-        setRangeFrom(value) {
-            this.rangeStart = this.rangeValue(value) ?? this.rangeStart;
         },
         setRangeTo(value) {
             this.rangeEnd = this.rangeValue(value) ?? this.rangeEnd;
@@ -420,22 +418,32 @@ export default {
             }
             return list;
         },
-        async exportAseprite(planeToExport) {
+        // 'blended' (the main and the blend image in four shades, as
+        // shown), 0 (the main image) or 1 (the blend image), in two colors.
+        // Images placed on top are exported as shown.
+        async exportAseprite(which) {
             const indices = this.planeIndices;
             this.exportError = '';
             try {
-                if(planeToExport == 1) {
-                    const merged = this.doMerge1 ? { plane: this.blendImage(), indices: this.mergedIndices(1, this.doInBetween1, indices.merge1) } : null;
-                    await MainStore.saveAseprite(await MainStore.asepriteImageWindow({ index: indices.blend, merged0: merged }), `image-${indices.blend}`);
-                    return;
-                }
                 const merged0 = this.doMerge0 ? { plane: this.mainImage(), indices: this.mergedIndices(0, this.doInBetween0, indices.merge0) } : null;
-                const merged1 = this.doBlend && this.doMerge1 ? { plane: this.blendImage(), indices: this.mergedIndices(1, this.doInBetween1, indices.merge1) } : null;
-                const blendIndex = this.doBlend ? indices.blend : null;
-                const suffix = this.doBlend ? `image-${indices.current}-${indices.blend}` : `image-${indices.current}`;
-                await MainStore.saveAseprite(await MainStore.asepriteImageWindow({ index: indices.current, blendIndex, merged0, merged1 }), suffix);
+                const merged1 = this.doMerge1 ? { plane: this.blendImage(), indices: this.mergedIndices(1, this.doInBetween1, indices.merge1) } : null;
+                if(which == 'blended') {
+                    const sprite = await MainStore.asepriteImageWindow({ index: indices.current, blendIndex: indices.blend, merged0, merged1 });
+                    await MainStore.saveAseprite(sprite, `image-${indices.current}-${indices.blend}`);
+                } else if(which == 1) {
+                    await MainStore.saveAseprite(await MainStore.asepriteImageWindow({ index: indices.blend, merged0: merged1 }), `image-${indices.blend}`);
+                } else {
+                    await MainStore.saveAseprite(await MainStore.asepriteImageWindow({ index: indices.current, merged0 }), `image-${indices.current}`);
+                }
             } catch(error) {
                 this.exportError = error.message;
+            }
+        },
+        exportBlended() {
+            if(this.exportOption == ASEPRITE_OPTION) {
+                this.exportAseprite('blended');
+            } else {
+                this.$refs.main.downloadPng();
             }
         },
         async exportRange() {
@@ -448,7 +456,9 @@ export default {
             }
             const indices = Array.from({ length: to - from + 1 }, (_, i) => from + i);
             try {
-                await MainStore.saveAseprite(await MainStore.asepriteFullFrames(indices), `images-${from}-${to}`);
+                // With "Blend with", two images after each other make one frame
+                const sprite = await MainStore.asepriteFullFrames(indices, { blend: this.doBlend });
+                await MainStore.saveAseprite(sprite, `images-${from}-${to}${this.doBlend ? '-blended' : ''}`);
             } catch(error) {
                 this.exportError = error.message;
             }
@@ -464,8 +474,12 @@ export default {
                 image = this.blendImage();
                 index = this.planeIndices.blend;
             }
-            if(this.exportOption == 0) { // png export is handled within the main dmd component:
-                this.$refs.main.downloadPng();
+            if(this.exportOption == PNG_OPTION) { // png export is handled within the main dmd component:
+                if(planeToExport == 1) {
+                    this.$refs.main.downloadPngOf(image, image, index);
+                } else {
+                    this.$refs.main.downloadPng();
+                }
             } else if(this.exportOption == 3) { // raw daya array export
                 let dataString =  MainStore.exportAsDataArray(image);
                 let link = document.createElement("a");
