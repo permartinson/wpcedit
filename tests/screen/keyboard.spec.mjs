@@ -117,7 +117,8 @@ for (const [id, game] of Object.entries(games)) {
     await tabTo(page, 'First image of the range');
     await page.keyboard.type('3');
     await tabTo(page, 'Last image of the range');
-    await page.keyboard.press('Control+A');
+    // Select the old value (Cmd-A on a Mac, Ctrl-A elsewhere)
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('4');
     await tabTo(page, 'Export range');
     const asepriteDownload = page.waitForEvent('download');
