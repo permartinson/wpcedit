@@ -4,8 +4,10 @@
             <p class="label-sm" aria-hidden="true">Export as:</p>
             <SelectInput name="exportselect" label="Export as" :options="options" class="export-select" @change="changeSetting"></SelectInput>
         </div>
-        <StandardButton @click="this.$emit('export-main');" size="small" class="btn">Export main plane</StandardButton>
-        <StandardButton @click="this.$emit('export-blend');" size="small" class="btn">Export blend plane</StandardButton>
+        <StandardButton @click="this.$emit('export-main');" size="small" class="btn">{{ mainLabel }}</StandardButton>
+        <StandardButton @click="this.$emit('export-blend');" size="small" class="btn">{{ blendLabel }}</StandardButton>
+        <!-- More controls for the chosen format, such as a range of images -->
+        <slot></slot>
     </div>
 </template>
   
@@ -25,7 +27,9 @@ const MainStore = useMainStore(store);
         SelectInput
     },
     props: {
-        options: Object
+        options: Object,
+        mainLabel: { type: String, default: 'Export main plane' },
+        blendLabel: { type: String, default: 'Export blend plane' }
     },
     setup() {
         const { exportOption } = storeToRefs(MainStore);

@@ -55,6 +55,8 @@
         </div>
         <ModalFooter>
             <ExportSection @export-main="exportCurrentSprite(0)" @export-blend="exportCurrentSprite(1)" :options="options">
+                <StandardButton v-if="exportOption == asepriteOption" @click="exportTable()" size="small" class="btn">Export whole table</StandardButton>
+                <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
             </ExportSection>
         </ModalFooter>
     </BaseModal>
@@ -65,6 +67,7 @@ import BaseModal from './BaseModal.vue';
 import ModalHeader from './ModalHeader.vue';
 import ModalFooter from './ModalFooter.vue';
 import ExportSection from '../ExportSection.vue';
+import StandardButton from '../buttons/StandardButton.vue';
 import MainDmd from '../../dmd/MainDmd.vue';
 import SubDmd from '../../dmd/SubDmd.vue';
 import OffsetControl from '../../ui/OffsetControl.vue';
@@ -74,6 +77,8 @@ import store from "../../../stores/store.js";
 import { useMainStore } from '../../../stores/mainStore.js';
 
 const MainStore = useMainStore(store);
+// The place of 'Aseprite file' in the list of export formats
+const ASEPRITE_OPTION = 4;
 
 export default {
     name: 'SpriteModal',
@@ -84,7 +89,8 @@ export default {
         ExportSection,
         MainDmd,
         SubDmd,
-        OffsetControl
+        OffsetControl,
+        StandardButton
     },
     setup() {
         const { exportOption, settings } = storeToRefs(MainStore);
@@ -100,7 +106,8 @@ export default {
             'PNG image from render',
             'Monochrome BMP image',
             'Monochrome BMP image (inverted)',
-            'Raw byte array'
+            'Raw byte array',
+            'Aseprite file'
         ]
         for(let i=0;i<labels.length;i++) {
             const selected = (i == this.exportOption);
@@ -116,7 +123,9 @@ export default {
             xOffset1: -1,
             yOffset1: -1,
             prevTable: -1,
-            options
+            options,
+            asepriteOption: ASEPRITE_OPTION,
+            exportError: ''
         }
     },
     props: {
@@ -245,10 +254,27 @@ export default {
                 this.yOffset1 = -1;
             }
         },
+        // One glyph or the whole table as an Aseprite file, each glyph in
+        // its own size
+        async exportAseprite(indices, suffix) {
+            this.exportError = '';
+            try {
+                await MainStore.saveAseprite(await MainStore.asepriteFont(this.table, indices), suffix);
+            } catch(error) {
+                this.exportError = error.message;
+            }
+        },
+        exportTable() {
+            this.exportAseprite(undefined, `table-${this.table}`);
+        },
         exportCurrentSprite(planeToExport) {
             let index = this.planeIndices.current;
             if(planeToExport == 1) {
                 index = this.planeIndices.blend;
+            }
+            if(this.exportOption == ASEPRITE_OPTION) {
+                this.exportAseprite([index], `table-${this.table}-sprite-${index}`);
+                return;
             }
             if(this.exportOption == 0) { // png export is handled within the main dmd component:
                 this.$refs.main.downloadPng();
@@ -300,6 +326,9 @@ export default {
 </script>
 
 <style scoped>
+.export-error {
+    margin-left: var(--space-md);
+}
 .sub-dmds {
     margin-top: var(--space-md);
     display: grid;

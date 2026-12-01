@@ -39,6 +39,8 @@ const knownViolations = {
   'full frame window': [],
   'sprite list': [],
   'sprite window': [],
+  'full frame window, Aseprite export': [],
+  'sprite window, Aseprite export': [],
   'strings': [],
   'strings search': [],
   'edit string dialog': [],
@@ -102,6 +104,10 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await page.locator('.list-item-fullframe').first().click();
   await expect(page.locator('.modal-container')).toBeVisible();
   await check(page, 'full frame window');
+  await page.locator('.modal-container select[name=exportselect]').selectOption('4');
+  await expect(page.getByRole('button', { name: 'Export range' })).toBeVisible();
+  await check(page, 'full frame window, Aseprite export');
+  await page.locator('.modal-container select[name=exportselect]').selectOption('0');
   await page.locator('.modal-container .close-area button').click();
   await backToHome(page);
 
@@ -111,6 +117,10 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await page.locator('.list-item-sprite').first().click();
   await expect(page.locator('.modal-container')).toBeVisible();
   await check(page, 'sprite window');
+  await page.locator('.modal-container select[name=exportselect]').selectOption('4');
+  await expect(page.getByRole('button', { name: 'Export whole table' })).toBeVisible();
+  await check(page, 'sprite window, Aseprite export');
+  await page.locator('.modal-container select[name=exportselect]').selectOption('0');
   await page.locator('.modal-container .close-area button').click();
   await backToHome(page);
 
