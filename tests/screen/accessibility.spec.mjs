@@ -126,7 +126,7 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
   await check(page, 'full frame list, only changed');
   await page.locator('.list-item-fullframe').first().click();
-  await expect(page.locator('.modal-container .image-info')).toContainText('Before the changes');
+  await expect(page.locator('.modal-container .image-info')).toContainText(/^(Now .*Before the changes: |Encoding 0x)/);
   await check(page, 'full frame window, changed image');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();

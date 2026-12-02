@@ -98,7 +98,9 @@ test('a string is changed, undone, made longer and saved', async ({ page }) => {
   await field.fill(longer);
   await expect(dialog.getByText(/longer than its place, written in free space/)).toBeVisible();
   await expect(dialog.getByText(/will be written in free space in page 0x/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  // Saved with Enter in the field, as above. A click on Save waited in
+  // vain for the button to stand still on a busy Mac (2 December).
+  await field.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(row).toContainText(longer);
 

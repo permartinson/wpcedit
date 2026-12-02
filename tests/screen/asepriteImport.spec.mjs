@@ -81,9 +81,11 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   await page.getByText('Show only changed').click();
   await expect(page.getByRole('status')).toHaveText('1 changed image');
   await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
-  // The window says where the image was before
+  // The window says where the image is, and where it was before if that
+  // changed (with WPCEdit.js 1.3.1 it often keeps its place, size and
+  // encoding)
   await first.click();
-  await expect(page.locator('.modal-container .image-info')).toContainText(/^Now .*Before the changes: /);
+  await expect(page.locator('.modal-container .image-info')).toContainText(/^(Now .*Before the changes: |Encoding 0x)/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 

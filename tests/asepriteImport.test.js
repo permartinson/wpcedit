@@ -125,10 +125,12 @@ describe('Aseprite import of every ROM', () => {
 
   describe.each(romFiles)('%s', (name) => {
     let store;
+    let romEncodings;
     beforeAll(() => {
       setActivePinia(createPinia());
       store = useMainStore();
       expect(store.loadRom(readRom(name), name).error).toBeFalsy();
+      romEncodings = new Set(Array.from({ length: store.maxFullFrameIndex }, (_, i) => store.getFullFrameImageAt(i)?.encoding));
     });
 
     async function importReport(sprite) {
@@ -195,6 +197,9 @@ describe('Aseprite import of every ROM', () => {
       expect((await store.importStrings(report)).error).toBe(false);
       expect(store.changes.length).toBe(changesBefore + 1);
       const after = planePixels(store.getFullFrameImageAt(index).planes[0]);
+      // Written in an encoding that the ROM's own images have, which the
+      // game's code draws
+      expect(romEncodings.has(store.getFullFrameImageAt(index).encoding)).toBe(true);
       const expected = Uint8Array.from(before);
       for (const [x, y, value] of points) {
         expected[y * 128 + x] = value === 2 ? 1 : 0;

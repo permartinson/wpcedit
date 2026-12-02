@@ -21,9 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Export range" as Aseprite exports blended pairs while "Blend with" is checked (images 2+3, 4+5 and so on, in four shades, the file name ends in `-blended`), and single images in two colors while it is unchecked. The range starts at the image shown, so only the last image is chosen. When a range has images with transparent pixels, each frame gets its own layer and shows the layers of the frames before it, so the whole picture can be seen while drawing. Each later layer holds the pixels that change when the game draws its images on top of the frames before, each plane on its own and with masks and XOR, so every frame looks as in the game and as "Apply on top" shows it.
 - Sprite tables are exported as Aseprite as one sprite map instead of one frame per glyph: the glyphs side by side, in rows about 200 pixels wide, with the place and size of each glyph in the user data. In the sprite window, "Export blended planes" as Aseprite writes the 128×32 view with the sprite and its blend sprite where they are placed.
 - The screen facit has four sprites less in the sprite list of each game: the new import row above the list moves the last row out of view. The sprites shown are the same.
-- Updated the WPCEdit.js library from 1.2.0 to 1.3.0, which can change, add and move images and glyphs and encode full frame images. The app looks and works the same; the export facit and the screen facit are unchanged.
+- Updated the WPCEdit.js library from 1.2.0 to 1.3.1, which can change, add and move images and glyphs and encode full frame images. The app looks and works the same; the export facit and the screen facit are unchanged.
 
 ### Fixed
+- A changed full frame image is only written in an encoding that the ROM's own images have (WPCEdit.js 1.3.1). Before, the import could write the Williams logo of Junk Yard L-2 in encoding 0x04, which none of its images has, and the game skipped it (checked in WPC-EMU). Now it is written in 0x01, as before the change, and shows.
 - Aseprite export of XOR images (encoding 06 and 07): pixels that the image doesn't flip are transparent instead of black, and flipped pixels are lit. Before, an image such as Junk Yard image 399 came out almost all black.
 
 ## [0.4.0] - 2026-11-30
