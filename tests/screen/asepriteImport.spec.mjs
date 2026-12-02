@@ -54,6 +54,19 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   await expect(dialog.getByRole('cell', { name: 'Frame 2' })).toBeVisible();
   await expect(dialog.getByText('another ROM')).toHaveCount(0);
 
+  // The frames go to the images they came from, unless another number is
+  // chosen: then frame 1 goes there and frame 2 to the image after it
+  const start = dialog.getByLabel('Import to image');
+  await expect(start).toHaveValue('0');
+  await expect(dialog.getByText(/^Each frame goes to the image it was exported from \(images 0 to 1\)/)).toBeVisible();
+  await start.fill('5');
+  await start.press('Enter');
+  await expect(dialog.getByText(/^The 2 frames go to images 5 to 6, one after the other\. The file was exported from image 0\./)).toBeVisible();
+  await expect(dialog.getByText('1 problem: left out')).toHaveCount(0);
+  await start.fill('0');
+  await start.press('Enter');
+  await expect(dialog.getByText('1 problem: left out')).toBeVisible();
+
   // Start import is reached with Tab and pressed with Enter
   await dialog.getByRole('button', { name: 'Start import' }).focus();
   await page.keyboard.press('Enter');

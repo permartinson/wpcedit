@@ -328,6 +328,112 @@ export function frameProperties(sprite, frame) {
   return found?.properties ?? null;
 }
 
+// The colors a sprite's frames use, as { r, g, b, a } (alpha 0 is
+// transparent). An indexed sprite has its palette; for RGBA and grayscale
+// the colors are gathered from the cels.
+function usedColors(sprite) {
+  if (sprite.colorDepth === 8) {
+    // Only the colors that some cel uses: Aseprite's palettes have many more
+    const used = new Set();
+    for (const frame of sprite.frames) {
+      for (const cel of frame.cels) {
+        if (cel.pixels && cel.linkedFrame === undefined) {
+          cel.pixels.forEach((index) => used.add(index));
+        }
+      }
+    }
+    return (sprite.palette ?? []).map((color, index) =>
+      (index === sprite.transparentIndex || !used.has(index) ? { ...color, a: 0 } : color));
+  }
+  const colors = new Map();
+  const bpp = sprite.colorDepth / 8;
+  for (const frame of sprite.frames) {
+    for (const cel of frame.cels) {
+      if (!cel.pixels || cel.linkedFrame !== undefined) {
+        continue;
+      }
+      for (let p = 0; p + bpp <= cel.pixels.length; p += bpp) {
+        const color = bpp === 4
+          ? { r: cel.pixels[p], g: cel.pixels[p + 1], b: cel.pixels[p + 2], a: cel.pixels[p + 3] }
+          : { r: cel.pixels[p], g: cel.pixels[p], b: cel.pixels[p], a: cel.pixels[p + 1] };
+        if (color.a !== 0) {
+          colors.set((color.r << 16) | (color.g << 8) | color.b, { ...color, a: 255 });
+        }
+      }
+    }
+  }
+  return [{ r: 0, g: 0, b: 0, a: 0 }, ...colors.values()];
+}
+
+/**
+ * Reads a sprite that wasn't exported from WPC Edit, such as one drawn in
+ * Aseprite from the start: each frame is a full frame image of 128 × 32
+ * pixels, without image numbers (the import dialog asks where they go).
+ * Transparent is transparent, and the other colors are ranked by
+ * brightness: 2 colors are off and on, 4 are off, 40 %, 60 % and on. Any
+ * other number of colors, or two equally bright, is an error. Returns { error } or what readDmdSprite()
+ * returns, with `plain: true`.
+ */
+export function readPlainSprite(sprite) {
+  if (sprite.width !== 128 || sprite.height !== 32) {
+    return { error: `The file is ${sprite.width} × ${sprite.height} pixels and has no data from WPC Edit. A file that wasn't exported from WPC Edit can be imported if it is 128 × 32 pixels, the size of a full frame image, with one image in each frame.` };
+  }
+  const colors = usedColors(sprite);
+  // Brightness as in Rec. 601, in whole numbers so that equal is equal
+  const brightness = (c) => 299 * c.r + 587 * c.g + 114 * c.b;
+  const key = (c) => (c.r << 16) | (c.g << 8) | c.b;
+  // The colors that are not transparent, darkest first, each once
+  const distinct = new Map();
+  colors.filter((c) => c.a !== 0).forEach((c) => distinct.set(key(c), c));
+  const ranked = [...distinct.values()].sort((x, y) => brightness(x) - brightness(y));
+  const hex = (c) => `#${[c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  if (ranked.length !== 2 && ranked.length !== 4) {
+    return { error: `The file uses ${ranked.length} ${ranked.length === 1 ? 'color' : 'colors'} besides transparent${ranked.length > 0 ? ` (${ranked.map(hex).join(', ')})` : ''}. A file without data from WPC Edit needs 2 colors (off and on) or 4 (off, 40 %, 60 % and on), which are told apart by how bright they are.` };
+  }
+  const same = ranked.findIndex((c, n) => n > 0 && brightness(c) === brightness(ranked[n - 1]));
+  if (same > 0) {
+    return { error: `The colors ${hex(ranked[same - 1])} and ${hex(ranked[same])} are equally bright, so it is not known which shade each of them is.` };
+  }
+  const shades = ranked.length;
+  // Our palette's number for each color: off 1, then on 2 or 40 % 2, 60 % 3
+  // and on 4, by brightness
+  const rank = new Map(ranked.map((c, n) => [key(c), OFF + n]));
+  const levels = colors.map((c) => (c.a === 0 ? -1 : rank.get(key(c))));
+  const frames = [];
+  try {
+    for (let frame = 0; frame < sprite.frames.length; frame++) {
+      const pixels = new Uint8Array(sprite.width * sprite.height);
+      for (const layer of shownLayers(sprite)) {
+        if (!sprite.frames[frame].cels.some((cel) => cel.layer === layer)) {
+          continue;
+        }
+        const transparent = sprite.colorDepth === 8 ? sprite.transparentIndex : 0;
+        const image = layerImage(sprite, frame, layer, colors, transparent);
+        for (let i = 0; i < image.length; i++) {
+          const value = image[i] === transparent ? -1 : levels[image[i]] ?? -1;
+          if (value !== -1) {
+            pixels[i] = value;
+          }
+        }
+      }
+      frames.push({ properties: null, pixels });
+    }
+  } catch (error) {
+    return { error: error.message };
+  }
+  return {
+    kind: 'fullFrame',
+    plain: true,
+    shades,
+    rom: null,
+    stacked: false,
+    properties: {},
+    width: sprite.width,
+    height: sprite.height,
+    frames,
+  };
+}
+
 /**
  * Reads what a sprite from the export holds. Returns { error } if it isn't
  * one, otherwise { kind, shades, rom, stacked, properties, frames }, each
@@ -336,7 +442,7 @@ export function frameProperties(sprite, frame) {
 export function readDmdSprite(sprite) {
   const properties = sprite.userData?.properties;
   if (properties?.format !== FORMAT) {
-    return { error: 'This Aseprite file was not exported from WPC Edit, so it is not known which images it has. Export the images from WPC Edit, change them in Aseprite and import that file.' };
+    return readPlainSprite(sprite);
   }
   if (typeof properties.version !== 'number' || properties.version > FORMAT_VERSION) {
     return { error: `The file is in version ${properties.version} of the format, which this version of WPC Edit can't read. It reads version ${FORMAT_VERSION}.` };

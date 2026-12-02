@@ -333,7 +333,7 @@ function planFullFrames(read, report) {
         const before = display;
         display = planes;
         if (!props || !Number.isInteger(props.image)) {
-            report.errors.push({ what, msg: 'It has no image number, so it is not known which image it is. Frames added in Aseprite can\'t be imported.' });
+            report.errors.push({ what, msg: 'It has no image number, so it is not known which image it is. To import frames added in Aseprite, choose another number at "Import to image": then the frames go to the images from there, one after the other.' });
             return;
         }
         if (props.merged) {
@@ -416,6 +416,33 @@ function planFullFrames(read, report) {
         });
     });
     return desired;
+}
+
+// The image number of the first frame of a full frame file that has one,
+// or null (a file that wasn't exported from WPC Edit)
+function firstImageNumber(read) {
+    const first = read.frames.find((frame) => Number.isInteger(frame.properties?.image));
+    if (!first) {
+        return null;
+    }
+    // Frames before it have no number, so count back to frame 1
+    return Math.max(0, first.properties.image - read.frames.indexOf(first) * (read.shades === 4 ? 2 : 1));
+}
+
+// The frames of a full frame file put on images from `start` on, one after
+// the other: in four shades frame N is image start + 2N and its blend image
+// the one after, as a blended range is exported
+function renumberFrames(read, start) {
+    const step = read.shades === 4 ? 2 : 1;
+    return {
+        ...read,
+        frames: read.frames.map((frame, f) => ({
+            ...frame,
+            properties: read.shades === 4
+                ? { image: start + f * step, blend: start + f * step + 1 }
+                : { image: start + f },
+        })),
+    };
 }
 
 // The glyphs a sprite map would change: Map of "table:index" to the glyph
@@ -1260,7 +1287,15 @@ export const useMainStore = defineStore('mainStore', {
         // partlyTransparent, pages: [{ page, bytes }], errors: [{ what, msg
         // }], changes }. The changes are made, to see that they work, and
         // then taken back. importStrings() makes them.
-        async prepareAsepriteImport(bytes) {
+        //
+        // Full frame images go where `start` says: frame 1 to image `start`,
+        // frame 2 to the next, and so on (in four shades each frame is two
+        // images, the image and its blend image). When `start` is left out,
+        // or is the image number of the file's first frame, every frame goes
+        // to the image it was exported from. The report has `fileStart`
+        // (that number, or null for a file without numbers), `start`,
+        // `frames`, `shades` and `imageCount` (the images of the ROM).
+        async prepareAsepriteImport(bytes, { start = null } = {}) {
             if (!rom) {
                 return { error: 'No ROM is loaded.' };
             }
@@ -1270,13 +1305,25 @@ export const useMainStore = defineStore('mainStore', {
             } catch (error) {
                 return { error: `The file could not be read as an Aseprite file: ${error.message}` };
             }
-            const read = readDmdSprite(sprite);
+            let read = readDmdSprite(sprite);
             if (read.error) {
                 return { error: read.error };
             }
+            const fileStart = read.kind === 'fullFrame' ? firstImageNumber(read) : null;
+            if (read.kind === 'fullFrame') {
+                start = Number.isInteger(start) ? start : fileStart ?? 0;
+                if (start !== fileStart) {
+                    read = renumberFrames(read, start);
+                }
+            }
             const report = {
                 kind: read.kind,
-                otherRom: read.rom?.sha1 !== await this.originalSha1(),
+                fileStart,
+                start,
+                frames: read.frames.length,
+                shades: read.shades,
+                imageCount: rom.fullFrames.count,
+                otherRom: !read.plain && read.rom?.sha1 !== await this.originalSha1(),
                 romName: read.rom?.name ?? '',
                 unchanged: 0,
                 inPlace: 0,

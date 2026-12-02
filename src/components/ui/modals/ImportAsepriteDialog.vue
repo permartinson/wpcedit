@@ -8,6 +8,15 @@
             @close="cancel">
         </ModalHeader>
         <div class="modal-body" v-if="show">
+            <template v-if="startShown">
+                <div class="start">
+                    <label for="import-aseprite-start" class="label-md">Import to image</label>
+                    <input id="import-aseprite-start" class="start-input body-sm" type="number" min="0" :max="maxStart" step="1"
+                        v-model.number="start" :disabled="busy !== ''" aria-describedby="import-aseprite-where"
+                        @change="changeStart" @keydown.enter.prevent="changeStart">
+                </div>
+                <p id="import-aseprite-where" class="body-sm where">{{ whereText }}</p>
+            </template>
             <div v-if="busy" class="busy">
                 <p id="import-aseprite-busy" class="body-sm" role="status">{{ busy }}</p>
             </div>
@@ -66,6 +75,8 @@ import { toHex } from '../../../helpers/formatting.js';
 
 const MainStore = useMainStore(store);
 
+const count = (number, one, many) => `${number} ${number == 1 ? one : many}`;
+
 // The problems shown in the list; the rest are counted
 const errorsShown = 100;
 
@@ -94,7 +105,13 @@ export default {
             busy: '',
             error: '',
             importError: '',
-            report: null
+            report: null,
+            // The image the first frame goes to (full frame files)
+            start: 0,
+            // The full frame file's own number for it, or null
+            fileStart: null,
+            // What the last check had: the kind of file and its frames
+            known: null
         }
     },
     computed: {
@@ -112,6 +129,30 @@ export default {
         },
         canImport() {
             return !this.busy && !this.error && this.report !== null && this.report.changes.length > 0;
+        },
+        // The number can be chosen once a full frame file has been read
+        startShown() {
+            return this.known?.kind === 'fullFrame';
+        },
+        maxStart() {
+            return Math.max(0, (this.known?.imageCount ?? 1) - 1);
+        },
+        // Which images the frames go to
+        whereText() {
+            const known = this.known;
+            if (!known) {
+                return '';
+            }
+            const step = known.shades === 4 ? 2 : 1;
+            const last = known.start + known.frames * step - 1;
+            const images = known.frames * step == 1 ? `image ${known.start}` : `images ${known.start} to ${last}`;
+            if (known.fileStart === null) {
+                return `The file has no image numbers from WPC Edit, so choose where the first frame goes. The ${count(known.frames, 'frame goes', 'frames go')} to ${images}${step == 2 ? ', each frame to an image and the blend image after it' : ''}.`;
+            }
+            if (known.start === known.fileStart) {
+                return `Each frame goes to the image it was exported from (${images}). Choose another number to put the frames on other images, one after the other.`;
+            }
+            return `The ${count(known.frames, 'frame goes', 'frames go')} to ${images}, one after the other${step == 2 ? ', each frame to an image and the blend image after it' : ''}. The file was exported from image ${known.fileStart}.`;
         },
         shownErrors() {
             return this.report.errors.slice(0, errorsShown);
@@ -131,10 +172,19 @@ export default {
         }
     },
     methods: {
-        count(number, one, many) {
-            return `${number} ${number == 1 ? one : many}`;
+        count,
+        changeStart() {
+            const start = Math.min(Math.max(0, Math.trunc(Number(this.start) || 0)), this.maxStart);
+            this.start = start;
+            if (this.busy || !this.known || start === this.known.start) {
+                return;
+            }
+            this.check(this.file, start);
         },
-        async check(file) {
+        async check(file, start = null) {
+            if (start === null) {
+                this.known = null;
+            }
             this.report = null;
             this.error = '';
             this.importError = '';
@@ -142,7 +192,7 @@ export default {
             await nextFrame();
             let report;
             try {
-                report = await MainStore.prepareAsepriteImport(new Uint8Array(await file.arrayBuffer()));
+                report = await MainStore.prepareAsepriteImport(new Uint8Array(await file.arrayBuffer()), { start });
             } catch (error) {
                 report = { error: `The file could not be checked: ${error.message}` };
             }
@@ -155,6 +205,12 @@ export default {
                 return;
             }
             this.report = report;
+            if (report.kind === 'fullFrame') {
+                this.known = { kind: report.kind, start: report.start, fileStart: report.fileStart, frames: report.frames, shades: report.shades, imageCount: report.imageCount };
+                this.start = report.start;
+            } else {
+                this.known = null;
+            }
         },
         async doImport() {
             this.busy = 'Importing…';
@@ -218,6 +274,41 @@ export default {
 }
 .busy {
     margin-top: var(--space-sm);
+}
+.start label {
+    margin: 0;
+}
+.start {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
+}
+.start-input {
+    /* As NumeralInput (the range field), small */
+    font-family: inherit;
+    width: 8rem;
+    height: 3.2rem;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    padding: 0 var(--space-sm);
+    color: var(--grey9);
+    background: var(--grey5);
+    box-sizing: border-box;
+    border: 1px solid var(--grey8);
+    border-radius: var(--radius-xs);
+    text-align: center;
+}
+.start-input:hover {
+    background: var(--grey4);
+}
+.start-input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.where {
+    color: var(--grey10);
+    margin: var(--space-xs) 0 var(--space-sm);
 }
 /* Like the tables in the Strings view. What on one line; the reason
    takes the room that is left. */

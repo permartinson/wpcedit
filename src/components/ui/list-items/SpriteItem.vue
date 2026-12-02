@@ -97,11 +97,13 @@ export default {
 }
 
 
-/* As in the Strings view, in the top right corner */
+/* As in the Strings view, in the top right corner, inside the light grey
+   frame of the image (ListDmd: the frame is --btn-outer-frame in, and 0.1rem
+   wide) */
 .changed-mark {
   position: absolute;
-  top: var(--space-xs);
-  right: var(--space-xs);
+  top: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
+  right: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
   font-family: 'Inria Sans', sans-serif;
   font-size: var(--text-xs, 1.1rem);
   font-weight: 700;
