@@ -55,7 +55,8 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 ## Known issues
 
 - Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
-- Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
+- Images that flip pixels with XOR (encoding 0x06 and 0x07) can be exported but not changed by an import, since WPCEdit.js can't write XOR images.
+- Some glyphs can't be written where they are: WPCEdit.js says the new bytes would change the font table. The import then writes them in free space, which some pages don't have.
 - BMP export does not work with some sprite dimensions. All sprites are now exported as full 128x32 frames.
 - Sprite table adress propery is not fully working, seems to generate the same address for all tables.
 
