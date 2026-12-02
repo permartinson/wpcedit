@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-01
+## [0.5.0] - 2026-12-02
 
 ### Added
 - The Aseprite import puts full frame images on the image chosen in the dialog ("Import to image"): frame 1 goes to that image and every later frame to the next one (in four shades each frame is an image and its blend image, so the images go two at a time). The number is filled in with the image the file was exported from, and as long as it is left as it is, every frame goes to the image it came from. Files drawn in Aseprite without data from WPC Edit can be imported too, if they are 128 × 32 pixels: the frames go to image 0 and on unless another number is chosen, transparent is transparent, and the other colors are ranked by brightness: a file with 2 colors is off and on, one with 4 is off, 40 %, 60 % and on. Another number of colors, or two colors that are equally bright, is refused with the reason.
