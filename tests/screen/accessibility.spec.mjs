@@ -47,6 +47,8 @@ const knownViolations = {
   'edit string dialog': [],
   'import strings dialog': [],
   'import Aseprite dialog': [],
+  'full frame list, only changed': [],
+  'full frame window, changed image': [],
   'checksum tool': [],
   'settings': [],
   'save dialog': [],
@@ -117,8 +119,19 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await (await aseprite).setFiles(await changedImageFile(new Uint8Array(readFileSync(join(romFolder, romName))), romName, 0));
   await expect(page.getByRole('dialog', { name: 'image-0.aseprite' }).getByRole('button', { name: 'Start import' })).toBeVisible();
   await check(page, 'import Aseprite dialog');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start import' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  // The changed image is marked, and can be shown alone
+  await page.getByText('Show only changed').click();
+  await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
+  await check(page, 'full frame list, only changed');
+  await page.locator('.list-item-fullframe').first().click();
+  await expect(page.locator('.modal-container .image-info')).toContainText('Before the changes');
+  await check(page, 'full frame window, changed image');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByText('Show only changed').click();
   await backToHome(page);
 
   await openFromHome(page, 'Sprites and fonts');

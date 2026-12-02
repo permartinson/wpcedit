@@ -2,6 +2,7 @@
     <button type="button" class="list-item-sprite" @click="$emit('open',{index:index,tableIndex:tableIndex})" ref="target" :aria-label="spriteLabel" :tabindex="tabbable ? 0 : -1">
       <span class="list-item-inner">
         <ListDmd v-if="dmdIsVisible" :index="index" :table="tableIndex" :image="image" :worker="worker"></ListDmd>
+        <span v-if="changed" class="changed-mark" aria-hidden="true">Changed</span>
       </span>
     </button>
 </template>
@@ -20,14 +21,16 @@ export default {
     // false: the item can be clicked but is skipped by Tab (see the list views)
     tabbable: { type: Boolean, default: true },
     tableIndex: Number,
-    worker: Worker
+    worker: Worker,
+    // The changes have changed the sprite (the label says so too)
+    changed: Boolean
   },
   components: {
     ListDmd
   },
   computed: {
     spriteLabel() {
-      return spriteName(this.index, this.tableIndex);
+      return spriteName(this.index, this.tableIndex) + (this.changed ? ', changed' : '');
     }
   },
   data() {
@@ -93,4 +96,18 @@ export default {
   
 }
 
+
+/* As in the Strings view, in the top right corner */
+.changed-mark {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  font-family: 'Inria Sans', sans-serif;
+  font-size: var(--text-xs, 1.1rem);
+  font-weight: 700;
+  color: var(--grey10);
+  background: var(--grey6);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-xs);
+}
 </style>

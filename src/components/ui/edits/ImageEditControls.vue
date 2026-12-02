@@ -5,6 +5,8 @@
         <p class="label-md change-count">{{ changeCount }} {{ changeCount == 1 ? 'change' : 'changes' }}</p>
         <StandardButton size="small" @click="undo" :disabled="changeCount == 0">Undo</StandardButton>
         <StandardButton size="small" @click="revertAll" :disabled="changeCount == 0">Revert all</StandardButton>
+        <!-- More controls for the list, such as "Show only changed" -->
+        <slot></slot>
         <ImportAsepriteDialog :file="importing" @close="closeImport"></ImportAsepriteDialog>
     </div>
 </template>

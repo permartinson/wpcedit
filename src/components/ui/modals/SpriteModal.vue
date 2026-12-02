@@ -14,6 +14,7 @@
         </ModalHeader>
         <div class="modal-body">
             <MainDmd :image0="image0()" :image1="image1()" :index="planeIndices.current" ref="main" :label="mainDescription()"></MainDmd>
+            <p class="label-sm image-info">{{ infoText() }}</p>
             <div class="sub-dmds">
                 <div>
                     <SubDmd
@@ -74,6 +75,7 @@ import OffsetControl from '../../ui/OffsetControl.vue';
 import { spriteName, toHex } from '../../../helpers/formatting.js';
 import { storeToRefs } from 'pinia';
 import store from "../../../stores/store.js";
+import { imageInfoText } from '../../../helpers/imageInfo.js';
 import { useMainStore } from '../../../stores/mainStore.js';
 
 const MainStore = useMainStore(store);
@@ -162,6 +164,11 @@ export default {
         }
     },
     methods: {
+        // Where the image is and how many bytes it takes, and before the
+        // changes if it has been changed (phase F.4)
+        infoText() {
+            return imageInfoText(MainStore.imageInfo(this.planeIndices.current, this.table));
+        },
         // Descriptions of the images for screen readers:
         // "Sprite 0x41 (A), table 3, 8 × 10 pixels, placed at x 60, y 11"
         describeSprite(index, x, y) {
@@ -367,5 +374,9 @@ export default {
 }
 .modal-body {
     margin: 0 var(--space-md);
+}
+.image-info {
+    margin-top: var(--space-xs);
+    color: var(--grey9);
 }
 </style>

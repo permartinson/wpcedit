@@ -1,11 +1,14 @@
 <template>
     <div class="scroll-area">
-        <div class="main-container" :key="`${currPage}-${romRevision}`">
+        <div class="main-container" :key="`${currPage}-${romRevision}-${onlyChanged}`">
           <div class="content-wrapper">
-          <ImageEditControls></ImageEditControls>
-          <PaginationBlock v-if="settings.dmdsPerPage>0" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
-            <SpriteList v-for="(table, index) in tableMap" :key="tableIndex(table.index)" :table="table" :table-index="tableIndex(index)" @openModal="openModal"
-              :tab-start="tableStarts[index]" :tab-limit="tabLimit">
+          <ImageEditControls>
+            <CheckBox label="Show only changed" :checked="onlyChanged" @change="setOnlyChanged"></CheckBox>
+          </ImageEditControls>
+          <p v-if="onlyChanged" class="label-md status" role="status">{{ statusText }}</p>
+          <PaginationBlock v-if="settings.dmdsPerPage>0 && !onlyChanged" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
+            <SpriteList v-for="(entry, position) in tableMap" :key="entry.table" :table="entry.indices" :table-index="entry.table" :changed="changed" @openModal="openModal"
+              :tab-start="tableStarts[position]" :tab-limit="tabLimit">
               Sprite
             </SpriteList>
             <MoreInTabOrder :shown="tabLimit" :total="spriteCount" what="sprites" @more="showMoreInTabOrder"></MoreInTabOrder>
@@ -21,6 +24,7 @@
     import MoreInTabOrder, { tabStep } from '../components/ui/MoreInTabOrder.vue';
     import SpriteModal from '../components/ui/modals/SpriteModal.vue';
     import ImageEditControls from '../components/ui/edits/ImageEditControls.vue';
+    import CheckBox from '../components/ui/CheckBox.vue';
     import store from "../stores/store.js";
     import { storeToRefs } from 'pinia';
     import { useMainStore } from '../stores/mainStore.js';
@@ -34,7 +38,8 @@
         PaginationBlock,
         SpriteModal,
         MoreInTabOrder,
-        ImageEditControls
+        ImageEditControls,
+        CheckBox
     },
     props: {
       
@@ -61,6 +66,8 @@
           activeTable: 0,
           currPage: 0,
           showModal: false,
+          // Only the sprites that the changes have changed (phase F.4)
+          onlyChanged: false,
           // Only this many sprites are reached with Tab, see MoreInTabOrder
           tabLimit: tabStep
       }
@@ -69,24 +76,41 @@
       // The place of each table's first sprite in the whole list
       tableStarts() {
         let start = 0;
-        return this.tableMap.map((table) => {
+        return this.tableMap.map((entry) => {
           const tableStart = start;
-          start += table.length;
+          start += entry.indices.length;
           return tableStart;
         });
       },
       spriteCount() {
-        return this.tableMap.reduce((sum, table) => sum + table.length, 0);
+        return this.tableMap.reduce((sum, entry) => sum + entry.indices.length, 0);
       },
-      tableMap() { // Translate table map to a local, so we can paginate
-        if(this.settings.dmdsPerPage > 0) {
-          return [ this.spriteTableMap[this.currPage] ];
-        } else {
-          return this.spriteTableMap;
+      changed() {
+        return this.romRevision >= 0 ? MainStore.changedGlyphs() : new Set();
+      },
+      // The tables shown, as { table, indices }: the table of this page, or
+      // every table, or only the changed sprites of each table
+      tableMap() {
+        const tables = this.spriteTableMap.map((indices, table) => ({ table, indices }));
+        if (this.onlyChanged) {
+          return tables
+            .map(({ table, indices }) => ({ table, indices: indices.filter((index) => this.changed.has(`${table}:${index}`)) }))
+            .filter((entry) => entry.indices.length > 0);
         }
+        if(this.settings.dmdsPerPage > 0) {
+          return tables.slice(this.currPage, this.currPage + 1);
+        }
+        return tables;
+      },
+      statusText() {
+        const count = this.spriteCount;
+        return count == 0 ? 'No sprite has been changed.' : `${count} changed ${count == 1 ? 'sprite' : 'sprites'}`;
       }
     },
     watch: {
+      onlyChanged() {
+        this.tabLimit = tabStep;
+      },
       currPage() {
         this.tabLimit = tabStep;
       }
@@ -103,12 +127,8 @@
       spriteTables() {
         return MainStore.vsImageIndexMap.length;
       },
-      tableIndex(index) {
-        if(this.settings.dmdsPerPage>0) {
-          return this.currPage;
-        } else {
-          return index;
-        }
+      setOnlyChanged(state) {
+        this.onlyChanged = state;
       },
       nextPage() {
         this.currPage++;
@@ -134,6 +154,9 @@
   </script>
   
   <style scoped>
+  .status {
+    margin-bottom: var(--space-md);
+  }
 
   .fullframe-list {
     display: flex;

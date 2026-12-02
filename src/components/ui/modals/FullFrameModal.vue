@@ -13,6 +13,7 @@
         </ModalHeader>
         <div class="modal-body">
             <MainDmd :image0="image0()" :image1="image1()" :index="planeIndices.current" ref="main" :label="mainDescription()"></MainDmd>
+            <p class="label-sm image-info">{{ infoText() }}</p>
             <div class="sub-dmds blend">
                 <SubDmd
                     class="plane plane0"
@@ -91,6 +92,7 @@ import MainDmd from '../../dmd/MainDmd.vue';
 import SubDmd from '../../dmd/SubDmd.vue';
 import CheckBox from '../../ui/CheckBox.vue';
 import { toHex } from '../../../helpers/formatting.js';
+import { imageInfoText } from '../../../helpers/imageInfo.js';
 import { storeToRefs } from 'pinia';
 import store from "../../../stores/store.js";
 import { useMainStore } from '../../../stores/mainStore.js';
@@ -199,6 +201,11 @@ export default {
         }
     },
     methods: {
+        // Where the image is and how many bytes it takes, and before the
+        // changes if it has been changed (phase F.4)
+        infoText() {
+            return imageInfoText(MainStore.imageInfo(this.planeIndices.current));
+        },
         // Descriptions of the images for screen readers
         imageName(index) {
             return `Image ${index}, encoding ${toHex(MainStore.getFullFrameImageAt(index).encoding)}`;
@@ -540,5 +547,9 @@ export default {
 .in-between {
     margin-top: var(--space-sm);
     margin-bottom: var(--space-md);
+}
+.image-info {
+    margin-top: var(--space-xs);
+    color: var(--grey9);
 }
 </style>

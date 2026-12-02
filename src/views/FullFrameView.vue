@@ -2,13 +2,16 @@
     <div class="scroll-area">
       <div class="main-container">
         <div class="content-wrapper">
-        <ImageEditControls></ImageEditControls>
-        <PaginationBlock v-if="settings.dmdsPerPage>0" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
-        <div class="fullframe-list" :key="`${currPage}-${romRevision}`">
-          <FullFrameItem v-for="n in pageLength" v-bind="getFrame(n-1)" :key="n" :index="n-1" @open="openModal"
-            :tabbable="n <= tabLimit"></FullFrameItem>
+        <ImageEditControls>
+          <CheckBox label="Show only changed" :checked="onlyChanged" @change="setOnlyChanged"></CheckBox>
+        </ImageEditControls>
+        <p v-if="onlyChanged" class="label-md status" role="status">{{ statusText }}</p>
+        <PaginationBlock v-if="settings.dmdsPerPage>0 && !onlyChanged" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
+        <div class="fullframe-list" :key="`${currPage}-${romRevision}-${onlyChanged}`">
+          <FullFrameItem v-for="(index, position) in shownIndices" v-bind="getFrame(index)" :key="index" :index="index" @open="openModal"
+            :tabbable="position < tabLimit"></FullFrameItem>
         </div>
-        <MoreInTabOrder :shown="tabLimit" :total="pageLength" what="images" @more="showMoreInTabOrder('.list-item-fullframe')"></MoreInTabOrder>
+        <MoreInTabOrder :shown="tabLimit" :total="shownIndices.length" what="images" @more="showMoreInTabOrder('.list-item-fullframe')"></MoreInTabOrder>
       </div>
     </div>
       <FullFrameModal :show="showModal" @close="showModal = false" :index="activeIndex"></FullFrameModal>
@@ -20,6 +23,7 @@
     import PaginationBlock from '../components/ui/PaginationBlock.vue';
     import MoreInTabOrder, { tabStep } from '../components/ui/MoreInTabOrder.vue';
     import ImageEditControls from '../components/ui/edits/ImageEditControls.vue';
+    import CheckBox from '../components/ui/CheckBox.vue';
     import { toHex } from '../helpers/formatting.js';
     import store from "../stores/store.js";
     import { storeToRefs } from 'pinia';
@@ -37,7 +41,8 @@
         PaginationBlock,
         FullFrameModal,
         MoreInTabOrder,
-        ImageEditControls
+        ImageEditControls,
+        CheckBox
     },
     props: {
       
@@ -56,11 +61,30 @@
           activeIndex: 0,
           currPage: 0,
           showModal: false,
+          // Only the images that the changes have changed (phase F.4)
+          onlyChanged: false,
           // Only this many images are reached with Tab, see MoreInTabOrder
           tabLimit: tabStep
           }
     },
     computed: {
+      changed() {
+        return this.romRevision >= 0 ? MainStore.changedImages() : new Set();
+      },
+      // The numbers of the images in the list: those of this page, or the
+      // changed ones
+      shownIndices() {
+        if (this.onlyChanged) {
+          return [...this.changed].sort((a, b) => a - b);
+        }
+        const offset = this.currPage*this.pageLength;
+        const count = Math.max(0, Math.min(this.pageLength, this.maxFullFrameIndex - offset));
+        return Array.from({ length: count }, (_, n) => offset + n);
+      },
+      statusText() {
+        const count = this.shownIndices.length;
+        return count == 0 ? 'No image has been changed.' : `${count} changed ${count == 1 ? 'image' : 'images'}`;
+      },
       pageLength() {
         const setting = Number(this.settings.dmdsPerPage);
         if(setting == 0) {
@@ -78,25 +102,29 @@
       }
     },
     watch: {
+      onlyChanged() {
+        this.tabLimit = tabStep;
+      },
       currPage() {
         this.tabLimit = tabStep;
       }
     },
     methods: {
       openModal(index) {
-        const offset = this.currPage*this.pageLength;
-        index += offset;
         this.activeIndex = index;
         this.showModal = true
       },
       getFrame(index) {
-        const offset = this.currPage*this.pageLength;
-        index += offset;
         const plane = MainStore.getFullFrameImageAt(index);
+        const changed = this.changed.has(index);
         return {
           image: plane.planes[0],
-          label: `Full frame image ${index}, encoding ${toHex(plane.encoding)}`
+          changed,
+          label: `Full frame image ${index}, encoding ${toHex(plane.encoding)}${changed ? ', changed' : ''}`
         };
+      },
+      setOnlyChanged(state) {
+        this.onlyChanged = state;
       },
       nextPage() {
         this.currPage++;
@@ -122,6 +150,9 @@
   </script>
   
   <style scoped>
+   .status {
+    margin-bottom: var(--space-md);
+   }
    .fullframe-list {
     display: grid;
     gap: var(--space-md);

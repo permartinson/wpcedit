@@ -47,6 +47,10 @@ function pointerKey(pointer) {
 // The SHA-1 of the ROM as it was loaded, in hex, as in the JSON export
 let originalSha1 = null;
 
+// The ROM as it was loaded, for what an image was before it was changed
+// (loaded when it is first needed)
+let originalRom = null;
+
 // Lets the browser draw and handle input between parts of a long task,
 // such as an import
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -718,6 +722,7 @@ export const useMainStore = defineStore('mainStore', {
             }
             keyByPointer = new Map([...pointerByKey].map(([key, pointer]) => [pointer, key]));
             originalSha1 = null;
+            originalRom = null;
             romCharacters = new Set();
             for (const table of rom.strings.tables()) {
                 for (const entry of table.entries) {
@@ -946,11 +951,58 @@ export const useMainStore = defineStore('mainStore', {
             }
             return keys;
         },
+        // The full frame images that the changes have changed (indices):
+        // each change's own image and those that move with it, and for a
+        // change in place every image that shares the place.
+        changedImages() {
+            const indices = new Set();
+            if (!rom) {
+                return indices;
+            }
+            for (const change of flatChanges(this.changes).filter((c) => c.type === 'image')) {
+                const own = change.place === 'edit' ? rom.fullFrames.usages(change.index) : [change.index, ...(change.also ?? [])];
+                own.forEach((index) => indices.add(index));
+            }
+            return indices;
+        },
+        // The same for glyphs, as keys "table:index"
+        changedGlyphs() {
+            const keys = new Set();
+            if (!rom) {
+                return keys;
+            }
+            for (const change of flatChanges(this.changes).filter((c) => c.type === 'glyph')) {
+                const own = change.place === 'edit'
+                    ? rom.fonts[change.font].usages(change.index)
+                    : [{ font: change.font, index: change.index }, ...(change.also ?? [])];
+                own.forEach((u) => keys.add(`${u.font}:${u.index}`));
+            }
+            return keys;
+        },
+        // Where an image or glyph is, its encoding (full frames) and how
+        // many bytes it takes, now and in the ROM as it was loaded: {
+        // now, before }, each { address, size, encoding } or null.
+        imageInfo(index, table = null) {
+            if (!rom) {
+                return { now: null, before: null };
+            }
+            originalRom ??= WPCEdit.load(new Uint8Array(toRaw(this.currentRomData)));
+            const infoOf = (r) => {
+                if (table === null) {
+                    const info = r.fullFrames.info(index);
+                    return info ? { address: info.address, size: info.size, encoding: r.fullFrames.get(index)?.encoding ?? null } : null;
+                }
+                const info = r.fonts[table]?.info(index);
+                return info ? { address: info.address, size: info.size, encoding: null } : null;
+            };
+            return { now: infoOf(rom), before: infoOf(originalRom) };
+        },
         unloadRom() {
             rom = null;
             pointerByKey = new Map();
             keyByPointer = new Map();
             originalSha1 = null;
+            originalRom = null;
             this.changes = [];
             this.checksumChoice = null;
             set('romEdits',null);

@@ -2,6 +2,7 @@
     <button type="button" class="list-item-fullframe" @click="$emit('open',index)" ref="target" :aria-label="label" :tabindex="tabbable ? 0 : -1">
       <span class="list-item-inner">
         <ListDmd v-if="dmdIsVisible" :index="index" :image="image"></ListDmd>
+        <span v-if="changed" class="changed-mark" aria-hidden="true">Changed</span>
       </span>
     </button>
 </template>
@@ -20,6 +21,8 @@ export default {
     label: String,
     // false: the item can be clicked but is skipped by Tab (see the list views)
     tabbable: { type: Boolean, default: true },
+    // The changes have changed the image (the label says so too)
+    changed: Boolean,
   },
   components: {
     ListDmd
@@ -83,6 +86,20 @@ export default {
   position: relative;
   width: 100%;
   height: 100%;
+}
+
+/* As in the Strings view, in the top right corner */
+.changed-mark {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  font-family: 'Inria Sans', sans-serif;
+  font-size: var(--text-xs, 1.1rem);
+  font-weight: 700;
+  color: var(--grey10);
+  background: var(--grey6);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-xs);
 }
 
 </style>

@@ -1,7 +1,7 @@
 <template>
     <div class="sprite-list">
         <p class="label-md table-header">Table {{ tableIndex }}</p>
-        <SpriteItem v-for="(n, position) in table" :image="getFrame(n)" :key="n" :index="n" :tableIndex="tableIndex" @open="openModal"
+        <SpriteItem v-for="(n, position) in table" :image="getFrame(n)" :key="n" :index="n" :tableIndex="tableIndex" :changed="changed.has(`${tableIndex}:${n}`)" @open="openModal"
             :tabbable="tabStart + position < tabLimit"></SpriteItem>
     </div>
 </template>
@@ -28,7 +28,9 @@ export default {
     // The place of this table's first sprite in the whole list, and how
     // many sprites are reached with Tab (see MoreInTabOrder)
     tabStart: { type: Number, default: 0 },
-    tabLimit: { type: Number, default: Infinity }
+    tabLimit: { type: Number, default: Infinity },
+    // The changed sprites, as keys "table:index"
+    changed: { type: Set, default: () => new Set() }
   },
   data() {
     return {

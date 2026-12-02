@@ -37,10 +37,14 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   const before = await firstImage();
   await expect(page.getByText('0 changes')).toBeVisible();
 
-  // The button opens the file chooser with Enter
-  await page.getByRole('button', { name: 'Import Aseprite file' }).focus();
+  // The button opens the file chooser with Enter. The view moves focus to
+  // its heading when the fade between views has ended, so wait for that.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  const importButton = page.getByRole('button', { name: 'Import Aseprite file' });
+  await importButton.focus();
+  await expect(importButton).toBeFocused();
   const chooser = page.waitForEvent('filechooser');
-  await page.keyboard.press('Enter');
+  await importButton.press('Enter');
   await (await chooser).setFiles(await changedImageFile(data, romName, 0));
 
   const dialog = page.getByRole('dialog', { name: 'image-0.aseprite' });
@@ -55,11 +59,26 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByText('1 change', { exact: true })).toBeVisible();
-  // The list shows the new image
+  // The list shows the new image, marked as changed (F.4)
   await expect.poll(firstImage).not.toBe(before);
+  const first = page.locator('.list-item-fullframe').first();
+  await expect(first).toHaveAccessibleName(/^Full frame image 0, .*, changed$/);
+  await expect(first.getByText('Changed')).toBeVisible();
+  // "Show only changed" shows only image 0
+  await page.getByText('Show only changed').click();
+  await expect(page.getByRole('status')).toHaveText('1 changed image');
+  await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
+  // The window says where the image was before
+  await first.click();
+  await expect(page.locator('.modal-container .image-info')).toContainText(/^Now .*Before the changes: /);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('0 changes')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('No image has been changed.');
+  await expect(page.locator('.list-item-fullframe')).toHaveCount(0);
+  await page.getByText('Show only changed').click();
   await expect.poll(firstImage).toBe(before);
 });
 

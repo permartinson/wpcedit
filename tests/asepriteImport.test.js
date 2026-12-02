@@ -13,6 +13,7 @@ import { useMainStore } from '../src/stores/mainStore.js';
 import { readAseprite, writeAseprite } from '../src/helpers/aseprite.js';
 import { celPlanes, framePixels, planePixels, readDmdSprite } from '../src/helpers/dmdAseprite.js';
 import { romFolder, romFiles, readRom } from './romFiles.js';
+import { imageInfoText } from '../src/helpers/imageInfo.js';
 
 vi.mock('../src/stores/idb.js', () => ({ get: async () => undefined, set: async () => {} }));
 
@@ -52,6 +53,17 @@ describe('reading a sprite from the export', () => {
     sprite.frames[0].cels[0].pixels[0] = 3;
     sprite.frames[0].cels[1].pixels[1] = 0;
     expect(() => framePixels(sprite, 0, 2)).toThrow(/#010203/);
+  });
+});
+
+describe('the line about an image in the image windows', () => {
+  it('says where the image is, and where it was before the changes', () => {
+    const now = { address: 0x4011b, size: 120, encoding: 1 };
+    expect(imageInfoText({ now, before: { ...now } })).toBe('Encoding 0x01, 120 bytes at 0x04011B.');
+    expect(imageInfoText({ now, before: { address: 0x40000, size: 300, encoding: 8 } }))
+      .toBe('Now encoding 0x01, 120 bytes at 0x04011B. Before the changes: encoding 0x08, 300 bytes at 0x040000.');
+    expect(imageInfoText({ now: { address: 16, size: 1, encoding: null }, before: null })).toBe('1 byte at 0x000010.');
+    expect(imageInfoText({ now: null, before: null })).toBe('');
   });
 });
 
@@ -138,10 +150,19 @@ describe('Aseprite import of every ROM', () => {
         expected[y * 128 + x] = value === 2 ? 1 : 0;
       }
       expect(Array.from(after)).toEqual(Array.from(expected));
+      // The image is marked as changed, with where it was before (F.4)
+      expect(store.changedImages().has(index)).toBe(true);
+      const info = store.imageInfo(index);
+      expect(info.now.encoding).toBe(store.getFullFrameImageAt(index).encoding);
+      if (report.moved > 0) {
+        expect(info.now.address).not.toBe(info.before.address);
+      }
       // The same file again changes nothing
       expectNothing(await importReport(sprite), 'again');
       store.undo();
       expect(store.changes.length).toBe(changesBefore);
+      expect(store.changedImages().size).toBe(0);
+      expect(store.imageInfo(index).now).toEqual(store.imageInfo(index).before);
       expect(Array.from(planePixels(store.getFullFrameImageAt(index).planes[0]))).toEqual(Array.from(before));
     });
 
@@ -207,6 +228,8 @@ describe('Aseprite import of every ROM', () => {
       }
       expect(report.errors).toEqual([]);
       expect((await store.importStrings(report)).error).toBe(false);
+      expect(store.changedGlyphs().has(`${table}:${place.glyph}`)).toBe(true);
+      expect(store.imageInfo(place.glyph, table).before.size).toBeGreaterThan(0);
       const changed = store.getSpriteAt(table, place.glyph);
       expect(changed.toPixels(0)[0]).toBe(lit ? 0 : 1);
       expect(Array.from(changed.toPixels(0).slice(1))).toEqual(Array.from(glyph.toPixels(0).slice(1)));
