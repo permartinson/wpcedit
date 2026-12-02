@@ -29,9 +29,7 @@ export default {
   },
   data() {
     return {
-        doExport: false,
-        // Other planes to draw for a moment, see downloadPngOf()
-        override: null
+        doExport: false
     }
   },
   setup() {
@@ -41,23 +39,6 @@ export default {
         }
     },
   methods: {
-    shown0() {
-      return this.override ? this.override[0] : this.image0;
-    },
-    shown1() {
-      return this.override ? this.override[1] : this.image1;
-    },
-    // Saves other planes than the ones shown as a PNG: draws them for a
-    // moment, saves the PNG and draws the shown planes again
-    async downloadPngOf(image0, image1, index) {
-      this.override = [image0, image1];
-      await this.$nextTick();
-      try {
-        await this.downloadPng(index);
-      } finally {
-        this.override = null;
-      }
-    },
     drawImage() {
       // the two styles are made through very different approaces, so they are separated into their own methods:
       if(this.settings.displayStyle == 0) {
@@ -123,7 +104,7 @@ export default {
         }
         const textures = this.dotTextures;
         for (let i = 0; i < this.dots.length; i++) {
-            const level = this.getDotLevel(this.shown0(),this.shown1(),i);
+            const level = this.getDotLevel(this.image0,this.image1,i);
             let texture = textures[0];
             if(level==1) {
                 texture = textures[3];
@@ -160,7 +141,7 @@ export default {
           const offset = DOT_SIZE/2;
           const dotX = (i % 128) * DOT_SIZE;
           const dotY = Math.floor(i / 128) * DOT_SIZE;
-          const dotVal = this.getDotLevel(this.shown0(),this.shown1(),i);
+          const dotVal = this.getDotLevel(this.image0,this.image1,i);
           ctx.beginPath();
           if(style == 1 || style == 3) { // this is circular pixels
             ctx.arc(dotX+offset, dotY+offset, offset*0.9, 0, 2 * Math.PI, false);

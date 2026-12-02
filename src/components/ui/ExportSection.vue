@@ -4,10 +4,9 @@
             <p class="label-sm" aria-hidden="true">Export as:</p>
             <SelectInput name="exportselect" label="Export as" :options="options" class="export-select" @change="changeSetting"></SelectInput>
         </div>
-        <!-- Formats that save what the display shows have one button for
-             the blended planes while "Blend with" is checked; the 1-bit
-             formats always have one button per plane -->
-        <StandardButton v-if="blended" @click="this.$emit('export-blended');" size="small" class="btn">Export blended planes</StandardButton>
+        <!-- One button when the format saves what the display shows (PNG
+             always, Aseprite with "Blend with"); otherwise one per plane -->
+        <StandardButton v-if="single" @click="this.$emit('export-blended');" size="small" class="btn">{{ single }}</StandardButton>
         <template v-else>
             <StandardButton @click="this.$emit('export-main');" size="small" class="btn">Export main plane</StandardButton>
             <StandardButton @click="this.$emit('export-blend');" size="small" class="btn">Export blend plane</StandardButton>
@@ -35,8 +34,9 @@ const MainStore = useMainStore(store);
     },
     props: {
         options: Object,
-        // Show one button for the blended planes instead of one per plane
-        blended: Boolean
+        // The label of the one button that replaces the plane buttons, or
+        // empty for one button per plane
+        single: String
     },
     setup() {
         const { exportOption } = storeToRefs(MainStore);

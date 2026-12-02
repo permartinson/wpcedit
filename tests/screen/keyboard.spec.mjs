@@ -99,7 +99,9 @@ for (const [id, game] of Object.entries(games)) {
     // 5. Tab around: focus never leaves the window
     await focusStaysInWindow(page);
 
-    // 6. Arrow keys step through the images, Esc closes
+    // 6. Arrow keys step through the images, Esc closes. A select or a
+    // number field uses the arrows itself, so go to a button first
+    await tabTo(page, 'Close');
     const before = await title.textContent();
     await page.keyboard.press('ArrowRight');
     await expect(title).not.toHaveText(before);
@@ -124,7 +126,7 @@ for (const [id, game] of Object.entries(games)) {
     expect((await asepriteDownload).suggestedFilename()).toMatch(/-images-\d+-4-blended\.aseprite$/);
     await page.locator('select[name=exportselect]').selectOption('0');
     // Esc in a form field belongs to the field, so go to a button first
-    await tabTo(page, 'Export blended planes');
+    await tabTo(page, 'Export render');
 
     await page.keyboard.press('Escape');
     await expect(page.locator('[role=dialog]')).toBeHidden();
@@ -143,6 +145,7 @@ for (const [id, game] of Object.entries(games)) {
     await page.keyboard.press('Enter');
     await expect(page.locator('[role=dialog]')).toBeVisible();
     await focusStaysInWindow(page);
+    await tabTo(page, 'Close');
     const sprite = await title.textContent();
     await page.keyboard.press('ArrowRight');
     await expect(title).not.toHaveText(sprite);

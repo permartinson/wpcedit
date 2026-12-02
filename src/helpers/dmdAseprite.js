@@ -28,6 +28,8 @@
 // user data lists each glyph's properties with its `x`, `y`, `width` and
 // `height` in the map.
 
+import { layerImage } from './aseprite.js';
+
 export const FORMAT = 'wpcedit-aseprite';
 export const FORMAT_VERSION = 1;
 export const TRANSPARENT = 0;
@@ -244,5 +246,124 @@ export function spriteMap({ kind = 'font', shades, rom, properties = {}, glyphs,
     }),
     layers: [{ name: 'Glyphs' }],
     frames: [{ duration: 100, cels: [{ layer: 0, x: 0, y: 0, width, height, pixels }] }],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Reading a sprite back (the import, phase F.3)
+
+// The layers Aseprite shows: visible, and in groups that are visible too
+function shownLayers(sprite) {
+  const shown = [];
+  const parents = [];
+  sprite.layers.forEach((layer, index) => {
+    parents.length = layer.childLevel ?? 0;
+    const visible = layer.visible !== false && parents.every((parent) => parent);
+    parents.push(visible);
+    if (visible && layer.type !== 1) {
+      shown.push(index);
+    }
+  });
+  return shown;
+}
+
+// For each color of the file's palette, the number of the same color in
+// ours (transparent 0), or -1 if it isn't in ours
+function paletteMap(sprite, shades) {
+  const ours = dmdPalette(shades);
+  return (sprite.palette ?? []).map((color, index) => {
+    if (index === sprite.transparentIndex || color.a === 0) {
+      return TRANSPARENT;
+    }
+    return ours.findIndex((c, i) => i !== TRANSPARENT && c.r === color.r && c.g === color.g && c.b === color.b);
+  });
+}
+
+/**
+ * What a frame of the sprite shows, as numbers in our palette (0
+ * transparent): the shown layers, the upper ones on top. Throws if a pixel
+ * has a color that isn't in our palette.
+ */
+export function framePixels(sprite, frame, shades) {
+  const ours = dmdPalette(shades);
+  const map = sprite.colorDepth === 8 ? paletteMap(sprite, shades) : null;
+  const pixels = new Uint8Array(sprite.width * sprite.height);
+  for (const layer of shownLayers(sprite)) {
+    if (!sprite.frames[frame].cels.some((cel) => cel.layer === layer)) {
+      continue;
+    }
+    const image = map
+      ? layerImage(sprite, frame, layer)
+      : layerImage(sprite, frame, layer, ours, TRANSPARENT);
+    for (let i = 0; i < image.length; i++) {
+      const value = map ? (image[i] === sprite.transparentIndex ? TRANSPARENT : map[image[i]] ?? -1) : image[i];
+      if (value === -1) {
+        const color = sprite.palette[image[i]];
+        const hex = [color.r, color.g, color.b].map((c) => c.toString(16).padStart(2, '0')).join('');
+        throw new Error(`Frame ${frame + 1} has the color #${hex} (at x ${i % sprite.width}, y ${Math.floor(i / sprite.width)}), which is not one of the DMD colors.`);
+      }
+      if (value !== TRANSPARENT) {
+        pixels[i] = value;
+      }
+    }
+  }
+  return pixels;
+}
+
+/**
+ * The properties of a frame: those of the cel that has an image or glyph
+ * number (the top one, if several have), or null.
+ */
+export function frameProperties(sprite, frame) {
+  const cels = sprite.frames[frame]?.cels ?? [];
+  let found = null;
+  for (const cel of cels) {
+    const properties = cel.userData?.properties;
+    if (properties && (properties.image !== undefined || properties.glyph !== undefined) && cel.linkedFrame === undefined) {
+      if (!found || cel.layer > found.layer) {
+        found = { layer: cel.layer, properties };
+      }
+    }
+  }
+  return found?.properties ?? null;
+}
+
+/**
+ * Reads what a sprite from the export holds. Returns { error } if it isn't
+ * one, otherwise { kind, shades, rom, stacked, properties, frames }, each
+ * frame { properties, pixels } with the pixels as framePixels() gives them.
+ */
+export function readDmdSprite(sprite) {
+  const properties = sprite.userData?.properties;
+  if (properties?.format !== FORMAT) {
+    return { error: 'This Aseprite file was not exported from WPC Edit, so it is not known which images it has. Export the images from WPC Edit, change them in Aseprite and import that file.' };
+  }
+  if (typeof properties.version !== 'number' || properties.version > FORMAT_VERSION) {
+    return { error: `The file is in version ${properties.version} of the format, which this version of WPC Edit can't read. It reads version ${FORMAT_VERSION}.` };
+  }
+  const shades = properties.shades === 4 ? 4 : 2;
+  if (properties.kind === 'spriteView') {
+    return { error: 'This file is a sprite as the sprite window shows it (with "Blend with"), which can\'t be imported. Export the sprite or the whole table without "Blend with", or as a sprite map, and import that.' };
+  }
+  if (properties.kind !== 'fullFrame' && properties.kind !== 'font') {
+    return { error: `The file has images of the kind "${properties.kind}", which can't be imported.` };
+  }
+  const frames = [];
+  try {
+    for (let frame = 0; frame < sprite.frames.length; frame++) {
+      frames.push({ properties: frameProperties(sprite, frame), pixels: framePixels(sprite, frame, shades) });
+    }
+  } catch (error) {
+    return { error: error.message };
+  }
+  return {
+    kind: properties.kind,
+    shades,
+    rom: properties.rom ?? null,
+    stacked: properties.stacked === true,
+    properties,
+    width: sprite.width,
+    height: sprite.height,
+    frames,
   };
 }

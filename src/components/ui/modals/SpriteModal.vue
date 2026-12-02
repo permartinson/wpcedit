@@ -54,7 +54,7 @@
             </div>
         </div>
         <ModalFooter>
-            <ExportSection @export-main="exportCurrentSprite(0)" @export-blend="exportCurrentSprite(1)" @export-blended="exportBlended()" :options="options" :blended="showBlended">
+            <ExportSection @export-main="exportCurrentSprite(0)" @export-blend="exportCurrentSprite(1)" @export-blended="exportBlended()" :options="options" :single="singleButton">
                 <StandardButton v-if="exportOption == asepriteOption" @click="exportTable()" size="small" class="btn">Export whole table</StandardButton>
                 <p v-if="exportError" class="export-error" role="alert">{{ exportError }}</p>
             </ExportSection>
@@ -148,10 +148,14 @@ export default {
         blendPlaneLabel() {
             return `Blend with index ${this.planeIndices.blend}`;
         },
-        // PNG and Aseprite save what the display shows, so with "Blend
-        // with" there is one button for the blended sprites
-        showBlended() {
-            return this.doBlend && (this.exportOption == PNG_OPTION || this.exportOption == ASEPRITE_OPTION);
+        // One export button instead of one per plane: PNG always saves
+        // the render (what the display shows), and Aseprite saves the
+        // blended sprites while "Blend with" is checked
+        singleButton() {
+            if(this.exportOption == PNG_OPTION) {
+                return 'Export render';
+            }
+            return this.doBlend && this.exportOption == ASEPRITE_OPTION ? 'Export blended planes' : '';
         },
         title() {
             return `Image ${toHex(MainStore.getSpriteAt(this.table,this.planeIndices.current).address,6)}`;
@@ -301,14 +305,7 @@ export default {
                 this.exportAseprite([index], `table-${this.table}-sprite-${index}`);
                 return;
             }
-            if(this.exportOption == PNG_OPTION) { // png export is handled within the main dmd component:
-                if(planeToExport == 1) {
-                    const blend = this.blendImage();
-                    this.$refs.main.downloadPngOf(blend, blend, index);
-                } else {
-                    this.$refs.main.downloadPng();
-                }
-            } else if(this.exportOption == 3) { // raw data array export
+            if(this.exportOption == 3) { // raw data array export
                 const dataString =  MainStore.exportAsDataArray(MainStore.getSpriteAt(this.table,index).planes[0]);
                 let link = document.createElement("a");
                 link.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(dataString);

@@ -19,6 +19,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
+import { changedImageFile } from './asepriteFile.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -45,6 +46,7 @@ const knownViolations = {
   'strings search': [],
   'edit string dialog': [],
   'import strings dialog': [],
+  'import Aseprite dialog': [],
   'checksum tool': [],
   'settings': [],
   'save dialog': [],
@@ -109,6 +111,14 @@ test('every view passes axe, apart from the known problems', async ({ page }) =>
   await check(page, 'full frame window, Aseprite export');
   await page.locator('.modal-container select[name=exportselect]').selectOption('0');
   await page.locator('.modal-container .close-area button').click();
+  // The import report, with a changed image and a frame that is left out
+  const aseprite = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import Aseprite file' }).click();
+  await (await aseprite).setFiles(await changedImageFile(new Uint8Array(readFileSync(join(romFolder, romName))), romName, 0));
+  await expect(page.getByRole('dialog', { name: 'image-0.aseprite' }).getByRole('button', { name: 'Start import' })).toBeVisible();
+  await check(page, 'import Aseprite dialog');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await backToHome(page);
 
   await openFromHome(page, 'Sprites and fonts');

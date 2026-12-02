@@ -87,10 +87,6 @@ sprite list list 28: 8a4482c3c5ca
 sprite list list 29: 6debe43e170c
 sprite list list 30: 99e898201f21
 sprite list list 31: 25efffb951ae
-sprite list list 32: 91ebad38ec8b
-sprite list list 33: b5992342fb77
-sprite list list 34: 5fcfad7e428d
-sprite list list 35: f1033402e95a
 sprite window main 0: 81127dd4e0c4
 sprite window sub 1: 5f284e7b1ed9
 sprite window sub 2: c7c0c3ddd03f

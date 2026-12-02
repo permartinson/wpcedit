@@ -1,7 +1,8 @@
 <template>
     <div class="scroll-area">
-        <div class="main-container" :key="currPage">
+        <div class="main-container" :key="`${currPage}-${romRevision}`">
           <div class="content-wrapper">
+          <ImageEditControls></ImageEditControls>
           <PaginationBlock v-if="settings.dmdsPerPage>0" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
             <SpriteList v-for="(table, index) in tableMap" :key="tableIndex(table.index)" :table="table" :table-index="tableIndex(index)" @openModal="openModal"
               :tab-start="tableStarts[index]" :tab-limit="tabLimit">
@@ -19,6 +20,7 @@
     import PaginationBlock from '../components/ui/PaginationBlock.vue';
     import MoreInTabOrder, { tabStep } from '../components/ui/MoreInTabOrder.vue';
     import SpriteModal from '../components/ui/modals/SpriteModal.vue';
+    import ImageEditControls from '../components/ui/edits/ImageEditControls.vue';
     import store from "../stores/store.js";
     import { storeToRefs } from 'pinia';
     import { useMainStore } from '../stores/mainStore.js';
@@ -31,16 +33,19 @@
         SpriteList,
         PaginationBlock,
         SpriteModal,
-        MoreInTabOrder
+        MoreInTabOrder,
+        ImageEditControls
     },
     props: {
       
       },
     setup() {
-      const { spriteTableMap, settings } = storeToRefs(MainStore);
+      // romRevision: draw the sprites again after a change (an import)
+      const { spriteTableMap, settings, romRevision } = storeToRefs(MainStore);
       return {
         spriteTableMap,
-        settings
+        settings,
+        romRevision
       }
     },
     data() {

@@ -2,8 +2,9 @@
     <div class="scroll-area">
       <div class="main-container">
         <div class="content-wrapper">
+        <ImageEditControls></ImageEditControls>
         <PaginationBlock v-if="settings.dmdsPerPage>0" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
-        <div class="fullframe-list" :key="currPage">
+        <div class="fullframe-list" :key="`${currPage}-${romRevision}`">
           <FullFrameItem v-for="n in pageLength" v-bind="getFrame(n-1)" :key="n" :index="n-1" @open="openModal"
             :tabbable="n <= tabLimit"></FullFrameItem>
         </div>
@@ -18,6 +19,7 @@
     import FullFrameModal from '../components/ui/modals/FullFrameModal.vue';
     import PaginationBlock from '../components/ui/PaginationBlock.vue';
     import MoreInTabOrder, { tabStep } from '../components/ui/MoreInTabOrder.vue';
+    import ImageEditControls from '../components/ui/edits/ImageEditControls.vue';
     import { toHex } from '../helpers/formatting.js';
     import store from "../stores/store.js";
     import { storeToRefs } from 'pinia';
@@ -34,16 +36,19 @@
         ),
         PaginationBlock,
         FullFrameModal,
-        MoreInTabOrder
+        MoreInTabOrder,
+        ImageEditControls
     },
     props: {
       
       },
     setup() {
-      const { maxFullFrameIndex, settings } = storeToRefs(MainStore);
+      // romRevision: draw the images again after a change (an import)
+      const { maxFullFrameIndex, settings, romRevision } = storeToRefs(MainStore);
       return {
         maxFullFrameIndex,
         settings,
+        romRevision,
       }
     },
     data() {

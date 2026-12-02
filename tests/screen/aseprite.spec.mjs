@@ -82,6 +82,14 @@ test('images and sprite tables are exported as Aseprite files', async ({ page })
   expect(range.name).toBe(`${base}-images-2-5.aseprite`);
   expect(range.sprite.frames.map((frame) => frame.cels.at(-1).userData.properties.image)).toEqual([2, 3, 4, 5]);
   await window.getByText(/^Blend with index/).click();
+
+  // PNG always has one button, for the render, also without "Blend with"
+  await window.locator('select[name=exportselect]').selectOption('0');
+  await expect(window.getByRole('button', { name: /^Export (main|blend) plane$/ })).toHaveCount(0);
+  const png = page.waitForEvent('download');
+  await window.getByRole('button', { name: 'Export render' }).click();
+  expect((await png).suggestedFilename()).toMatch(/\.png$/);
+  await window.locator('select[name=exportselect]').selectOption('4');
   await window.locator('.close-area button').click();
 
   // A whole sprite table

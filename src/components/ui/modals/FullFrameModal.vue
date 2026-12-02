@@ -64,7 +64,7 @@
             </div>
         </div>
         <ModalFooter>
-            <ExportSection @export-main="exportCurrentFrame(0)" @export-blend="exportCurrentFrame(1)" @export-blended="exportBlended()" :options="options" :blended="showBlended">
+            <ExportSection @export-main="exportCurrentFrame(0)" @export-blend="exportCurrentFrame(1)" @export-blended="exportBlended()" :options="options" :single="singleButton">
                 <div v-if="exportOption == asepriteOption" class="range" role="group" aria-labelledby="fullframe-range-label">
                     <p class="label-sm" id="fullframe-range-label">Images:</p>
                     <!-- The range always starts at the image shown, so only
@@ -160,10 +160,14 @@ export default {
         index: Number
     },
     computed: {
-        // PNG and Aseprite save what the display shows, so with "Blend
-        // with" there is one button for the blended planes
-        showBlended() {
-            return this.doBlend && (this.exportOption == PNG_OPTION || this.exportOption == ASEPRITE_OPTION);
+        // One export button instead of one per plane: PNG always saves
+        // the render (what the display shows), and Aseprite saves the
+        // blended planes while "Blend with" is checked
+        singleButton() {
+            if(this.exportOption == PNG_OPTION) {
+                return 'Export render';
+            }
+            return this.doBlend && this.exportOption == ASEPRITE_OPTION ? 'Export blended planes' : '';
         },
         planeIndices() {
             const currIndex = Math.max(this.index+this.offset,0);
@@ -474,13 +478,7 @@ export default {
                 image = this.blendImage();
                 index = this.planeIndices.blend;
             }
-            if(this.exportOption == PNG_OPTION) { // png export is handled within the main dmd component:
-                if(planeToExport == 1) {
-                    this.$refs.main.downloadPngOf(image, image, index);
-                } else {
-                    this.$refs.main.downloadPng();
-                }
-            } else if(this.exportOption == 3) { // raw daya array export
+            if(this.exportOption == 3) { // raw daya array export
                 let dataString =  MainStore.exportAsDataArray(image);
                 let link = document.createElement("a");
                 link.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(dataString);

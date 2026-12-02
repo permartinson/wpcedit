@@ -6,8 +6,8 @@ import { set, get } from "./idb.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
-import { writeAseprite } from "../helpers/aseprite.js";
-import { dmdSprite, maskPixels, planePixels, spriteMap } from "../helpers/dmdAseprite.js";
+import { readAseprite, writeAseprite } from "../helpers/aseprite.js";
+import { OFF, TRANSPARENT, dmdSprite, maskPixels, planePixels, readDmdSprite, spriteMap } from "../helpers/dmdAseprite.js";
 
 // The loaded ROM (a Rom from WPCEdit.load). It is kept outside the store's
 // state, so that Vue does not make the decoded data reactive. It is the
@@ -74,6 +74,14 @@ function applyChange(change) {
         change.changes.forEach(applyChange);
         return;
     }
+    if (change.type === 'image') {
+        applyImageChange(change);
+        return;
+    }
+    if (change.type === 'glyph') {
+        applyGlyphChange(change);
+        return;
+    }
     const entry = findString(change.key);
     if (change.type === 'edit') {
         rom.strings.edit(entry, change.text);
@@ -95,6 +103,70 @@ function applyChange(change) {
         stepsDone++;
     } else {
         throw new Error(`Unknown change ${change.type}.`);
+    }
+}
+
+// Image changes (the Aseprite import, phase F.3), in a form that can be
+// saved like the string changes. The bytes are in hex.
+//   { type: 'image', index, plane, mask, place, also }: a full frame image.
+//     `plane` is its 512 bytes, `mask` the bytes it skips (or null).
+//   { type: 'glyph', font, index, width, height, planes, place, also }: a
+//     glyph of a font or sprite table, with one or two planes.
+// `place: 'edit'` writes the image where it is, so every image that shares
+// the place changes too. `place: 'add'` writes it in free space and points
+// the image there, and the images in `also` (indices, or { font, index }
+// for glyphs) with it.
+const hexBytes = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const bytesOfHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (h) => parseInt(h, 16));
+
+function imageOfChange(change) {
+    return new DmdImage({
+        width: 128,
+        height: 32,
+        planes: [bytesOfHex(change.plane)],
+        mask: change.mask ? bytesOfHex(change.mask) : null,
+        encoding: 0xff,
+        address: -1,
+    });
+}
+
+function applyImageChange(change) {
+    const image = imageOfChange(change);
+    if (change.place === 'edit') {
+        rom.fullFrames.edit(change.index, image);
+        stepsDone++;
+        return;
+    }
+    const address = rom.fullFrames.add(image);
+    stepsDone++;
+    for (const index of [change.index, ...(change.also ?? [])]) {
+        rom.fullFrames.move(index, address);
+        stepsDone++;
+    }
+}
+
+function applyGlyphChange(change) {
+    const font = rom.fonts[change.font];
+    if (!font) {
+        throw new Error(`There is no font or sprite table ${change.font}.`);
+    }
+    const image = new DmdImage({
+        width: change.width,
+        height: change.height,
+        planes: change.planes.map(bytesOfHex),
+        encoding: 0xff,
+        address: -1,
+    });
+    if (change.place === 'edit') {
+        font.edit(change.index, image);
+        stepsDone++;
+        return;
+    }
+    const address = font.add(image);
+    stepsDone++;
+    for (const usage of [{ font: change.font, index: change.index }, ...(change.also ?? [])]) {
+        rom.fonts[usage.font].move(usage.index, address);
+        stepsDone++;
     }
 }
 
@@ -200,6 +272,286 @@ const checksumText = (value) => pad(value.toString(16),4).toUpperCase();
 // the way it looks on an empty display (and marked `xor`, so that the
 // import leaves it out); XOR with the value 0 leaves the display as it is,
 // like the mask.
+// ---------------------------------------------------------------------------
+// The Aseprite import (phase F.3): what a file from the export would change
+
+const packPixels = (pixels, width = 128, height = 32) => DmdImage.fromPixels(width, height, pixels).planes[0];
+const imageOfPixels = (pixels) => new DmdImage({ width: 128, height: 32, planes: [packPixels(pixels)], encoding: 0xff, address: -1 });
+const samePixels = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+// Whether an image flips pixels with XOR, which the encoder can't write
+const flipsPixels = (image) => image.xorFlags?.some((flags, b) => flags & (image.xor?.[b] ?? 0)) ?? false;
+
+// The bytes an image skips, all or some of their pixels: 1 per byte
+function skippedBytes(image) {
+    return Uint8Array.from({ length: 512 }, (_, b) => (image.mask?.[b] || image.xorFlags?.[b] ? 1 : 0));
+}
+
+// The number of transparent pixels in each byte (8 pixels in a row)
+function transparentInByte(transparent, byte) {
+    const start = (byte >> 4) * 128 + (byte & 15) * 8;
+    let count = 0;
+    for (let k = 0; k < 8; k++) {
+        count += transparent[start + k];
+    }
+    return count;
+}
+
+// The full frame images a file would change: Map of index to { plane,
+// mask } in hex, as the image changes have them. What the game shows is
+// what counts: an image is the same if it gives the frame that the file
+// shows. In a stacked range, each frame after the first is drawn on top of
+// the frame before, as the game does, and an image that changes is written
+// where it wrote before, and also where the frame differs from the one
+// before. Elsewhere transparent pixels are bytes the image skips, as the
+// export has them; an image that skips nothing gets off pixels there.
+function planFullFrames(read, report) {
+    const desired = new Map();
+    const want = (index, plane, mask, what) => {
+        const value = { plane: hexBytes(plane), mask: mask ? hexBytes(mask) : null };
+        const before = desired.get(index);
+        if (before && (before.plane !== value.plane || before.mask !== value.mask)) {
+            report.errors.push({ what, msg: `Image ${index} is in the file more than once, with different pixels. The first one is used.` });
+            return;
+        }
+        desired.set(index, value);
+    };
+    const four = read.shades === 4;
+    let display = null; // what the frame before shows, per plane, in a stacked range
+    read.frames.forEach((frame, f) => {
+        const what = `Frame ${f + 1}`;
+        const props = frame.properties;
+        const transparent = frame.pixels.map((p) => (p === TRANSPARENT ? 1 : 0));
+        const level = (p) => (p === TRANSPARENT ? 0 : p - OFF);
+        const planes = four
+            ? [frame.pixels.map((p) => level(p) >> 1), frame.pixels.map((p) => level(p) & 1)]
+            : [frame.pixels.map((p) => (p === 2 ? 1 : 0))];
+        const before = display;
+        display = planes;
+        if (!props || !Number.isInteger(props.image)) {
+            report.errors.push({ what, msg: 'It has no image number, so it is not known which image it is. Frames added in Aseprite can\'t be imported.' });
+            return;
+        }
+        if (props.merged) {
+            report.errors.push({ what, msg: 'It was exported with images placed on top ("Apply index on top"), so it is not one image of the ROM.' });
+            return;
+        }
+        if (four && !Number.isInteger(props.blend)) {
+            report.errors.push({ what, msg: 'It is in four shades but has no number for the blend image.' });
+            return;
+        }
+        const indices = four ? [props.image, props.blend] : [props.image];
+        const images = indices.map((index) => rom.fullFrames.get(index));
+        const missing = indices.find((index, k) => !images[k]);
+        if (missing !== undefined) {
+            report.errors.push({ what, msg: `There is no image ${missing} in this ROM.` });
+            return;
+        }
+        // Transparent in the export: where the image skips, and in four
+        // shades where both images skip
+        const shown = indices.map((index) => fullFrameForAseprite(index));
+        const shownMask = four
+            ? (shown[0].mask && shown[1].mask ? shown[0].mask.map((m, i) => m & shown[1].mask[i]) : null)
+            : shown[0].mask;
+        indices.forEach((index, k) => {
+            const image = images[k];
+            const label = `Image ${index}`;
+            const pixels = planes[k];
+            if (read.stacked && before) {
+                const expected = planePixels(WPCEdit.mergePlanes(imageOfPixels(before[k]), image).planes[0]);
+                if (samePixels(expected, pixels)) {
+                    report.unchanged++;
+                    return;
+                }
+                if (flipsPixels(image)) {
+                    report.errors.push({ what: label, msg: 'It flips pixels with XOR, which can\'t be written yet, so it can\'t be changed.' });
+                    return;
+                }
+                const plane = packPixels(pixels);
+                const below = packPixels(before[k]);
+                const skipped = skippedBytes(image);
+                const mask = new Uint8Array(512);
+                for (let b = 0; b < 512; b++) {
+                    if (skipped[b] && plane[b] === below[b]) {
+                        mask[b] = 0xff;
+                        plane[b] = 0;
+                    }
+                }
+                want(index, plane, mask.some((m) => m) ? mask : null, label);
+                return;
+            }
+            const same = pixels.every((p, i) => transparent[i] === (shownMask?.[i] ?? 0) && (transparent[i] === 1 || p === shown[k].plane[i]));
+            if (same) {
+                report.unchanged++;
+                return;
+            }
+            if (flipsPixels(image)) {
+                report.errors.push({ what: label, msg: 'It flips pixels with XOR, which can\'t be written yet, so it can\'t be changed.' });
+                return;
+            }
+            const plane = packPixels(pixels);
+            const skipped = skippedBytes(image);
+            let mask = null;
+            if (skipped.some((x) => x)) {
+                mask = new Uint8Array(512);
+                for (let b = 0; b < 512; b++) {
+                    const count = transparentInByte(transparent, b);
+                    if (count === 8) {
+                        mask[b] = 0xff;
+                    } else if (count > 0) {
+                        report.partlyTransparent++;
+                    }
+                }
+                if (!mask.some((m) => m)) {
+                    mask = null;
+                }
+            } else if (transparent.some((t) => t)) {
+                report.transparentOff++;
+            }
+            want(index, plane, mask, label);
+        });
+    });
+    return desired;
+}
+
+// The glyphs a sprite map would change: Map of "table:index" to the glyph
+// change without its place
+function planGlyphs(read, report) {
+    const desired = new Map();
+    const table = read.properties.table;
+    const font = rom.fonts[table];
+    if (!font) {
+        report.errors.push({ what: `Table ${table}`, msg: 'There is no such font or sprite table in this ROM.' });
+        return desired;
+    }
+    if (read.properties.layout !== 'map' || !Array.isArray(read.properties.glyphs)) {
+        report.errors.push({ what: `Table ${table}`, msg: 'The file is not a sprite map. Export the table again and import that file.' });
+        return desired;
+    }
+    const pixels = read.frames[0].pixels;
+    const four = read.shades === 4;
+    for (const place of read.properties.glyphs) {
+        const what = `Glyph ${place.glyph}`;
+        const glyph = Number.isInteger(place.glyph) ? font.glyph(place.glyph) : null;
+        if (!glyph) {
+            report.errors.push({ what, msg: `Table ${table} has no such glyph in this ROM.` });
+            continue;
+        }
+        if (glyph.width !== place.width || glyph.height !== place.height) {
+            report.errors.push({ what, msg: `It is ${glyph.width} × ${glyph.height} pixels in this ROM, but ${place.width} × ${place.height} in the file.` });
+            continue;
+        }
+        const count = glyph.width * glyph.height;
+        const plane0 = new Uint8Array(count);
+        const plane1 = new Uint8Array(count);
+        for (let y = 0; y < glyph.height; y++) {
+            for (let x = 0; x < glyph.width; x++) {
+                const p = pixels[(place.y + y) * read.width + place.x + x] ?? TRANSPARENT;
+                const level = p === TRANSPARENT ? 0 : p - OFF;
+                if (four) {
+                    plane0[y * glyph.width + x] = level >> 1;
+                    plane1[y * glyph.width + x] = level & 1;
+                } else {
+                    plane0[y * glyph.width + x] = p === 2 ? 1 : 0;
+                }
+            }
+        }
+        const two = glyph.planes.length > 1;
+        if (!two && plane1.some((p) => p)) {
+            report.errors.push({ what, msg: 'It has one plane in this ROM, so it can only be off or 60 %.' });
+            continue;
+        }
+        const planes = two ? [plane0, plane1] : [plane0];
+        if (planes.every((plane, k) => samePixels(plane, glyph.toPixels(k)))) {
+            report.unchanged++;
+            continue;
+        }
+        const bytes = planes.map((plane) => DmdImage.fromPixels(glyph.width, glyph.height, plane).planes[0]);
+        desired.set(`${table}:${place.glyph}`, { type: 'glyph', font: table, index: place.glyph, width: glyph.width, height: glyph.height, planes: bytes.map(hexBytes) });
+    }
+    return desired;
+}
+
+// The changes for images that should get new pixels, place by place, as
+// planTexts() does for strings: the images that share a place and all get
+// the same new pixels are written where they are (or together in free
+// space, if they don't fit). When only some of them change, those get
+// theirs in free space, and the others keep what they have. Each change
+// is tried on the working copy; those that fail are errors.
+function planImageChanges(desired, kind, report) {
+    const changes = [];
+    const done = new Set();
+    for (const [key, value] of desired) {
+        if (done.has(key)) {
+            continue;
+        }
+        const usages = kind === 'fullFrame'
+            ? rom.fullFrames.usages(key).map((index) => ({ key: index, index }))
+            : rom.fonts[value.font].usages(value.index).map((u) => ({ key: `${u.font}:${u.index}`, ...u }));
+        const sharing = usages.some((u) => u.key === key) ? usages : [{ key, index: value.index ?? key, font: value.font }];
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const groups = [];
+        for (const usage of sharing) {
+            const wanted = desired.get(usage.key);
+            done.add(usage.key);
+            if (!wanted) {
+                continue;
+            }
+            const group = groups.find((g) => same(g.value, wanted));
+            if (group) {
+                group.members.push(usage);
+            } else {
+                groups.push({ value: wanted, members: [usage] });
+            }
+        }
+        const allSame = groups.length === 1 && groups[0].members.length === sharing.length;
+        for (const group of groups) {
+            const [first, ...rest] = group.members;
+            const base = kind === 'fullFrame'
+                ? { type: 'image', index: first.index, ...group.value }
+                : { ...group.value, font: first.font, index: first.index };
+            const also = rest.map((u) => (kind === 'fullFrame' ? u.index : { font: u.font, index: u.index }));
+            const tries = allSame
+                ? [{ ...base, place: 'edit' }, { ...base, place: 'add', ...(also.length ? { also } : {}) }]
+                : [{ ...base, place: 'add', ...(also.length ? { also } : {}) }];
+            const failures = [];
+            let made = null;
+            for (const change of tries) {
+                stepsDone = 0;
+                try {
+                    applyChange(change);
+                    made = change;
+                    break;
+                } catch (e) {
+                    failures.push(e.message.replace(/ Use add\(\) and move\(\)\.$/, ''));
+                    if (stepsDone > 0) {
+                        rebuild([...report.before, ...changes]);
+                    }
+                }
+            }
+            const names = group.members.map((u) => (kind === 'fullFrame' ? `Image ${u.index}` : `Glyph ${u.index}${u.font !== value.font ? ` in table ${u.font}` : ''}`));
+            if (!made) {
+                // Where it is, and then in free space
+                const msg = failures.length > 1 ? `${failures[0]} In free space: ${failures[1]}` : failures[0];
+                for (const name of names) {
+                    report.errors.push({ what: name, msg });
+                }
+                continue;
+            }
+            changes.push(made);
+            if (made.place === 'edit') {
+                report.inPlace += sharing.length;
+            } else {
+                report.moved += group.members.length;
+            }
+            if (!allSame && sharing.length > group.members.length) {
+                report.split++;
+            }
+        }
+    }
+    return changes;
+}
+
 // A stacked range: each frame after the first shows the images on top of
 // the frames before, the way the game draws them (each plane on its own,
 // with the mask and XOR of each image, as "Apply on top" in the image
@@ -579,6 +931,9 @@ export const useMainStore = defineStore('mainStore', {
                 return keys;
             }
             for (const change of flatChanges(this.changes)) {
+                if (change.key === undefined) {
+                    continue; // an image or a glyph
+                }
                 keys.add(change.key);
                 for (const other of change.also ?? []) {
                     keys.add(other);
@@ -845,6 +1200,72 @@ export const useMainStore = defineStore('mainStore', {
             onProgress(planned.length, planned.length, 'changes checked');
             report.changes = done;
             return report;
+        },
+        // Reads an Aseprite file from the export (its bytes) and works out
+        // what importing it would do, without changing anything. Returns {
+        // error } if it can't be imported, otherwise a report: { kind,
+        // otherRom, unchanged, inPlace, moved, split, transparentOff,
+        // partlyTransparent, pages: [{ page, bytes }], errors: [{ what, msg
+        // }], changes }. The changes are made, to see that they work, and
+        // then taken back. importStrings() makes them.
+        async prepareAsepriteImport(bytes) {
+            if (!rom) {
+                return { error: 'No ROM is loaded.' };
+            }
+            let sprite;
+            try {
+                sprite = await readAseprite(bytes);
+            } catch (error) {
+                return { error: `The file could not be read as an Aseprite file: ${error.message}` };
+            }
+            const read = readDmdSprite(sprite);
+            if (read.error) {
+                return { error: read.error };
+            }
+            const report = {
+                kind: read.kind,
+                otherRom: read.rom?.sha1 !== await this.originalSha1(),
+                romName: read.rom?.name ?? '',
+                unchanged: 0,
+                inPlace: 0,
+                moved: 0,
+                split: 0,
+                transparentOff: 0,
+                partlyTransparent: 0,
+                pages: [],
+                errors: [],
+                changes: [],
+                before: this.changes,
+            };
+            let desired;
+            try {
+                desired = read.kind === 'fullFrame' ? planFullFrames(read, report) : planGlyphs(read, report);
+            } catch (error) {
+                return { error: `The file could not be checked: ${error.message}` };
+            }
+            if (desired.size === 0) {
+                delete report.before;
+                return report; // nothing to try, so the working copy stays as it is
+            }
+            const freeBefore = rom.space.summary().pages.map((page) => page.free);
+            try {
+                report.changes = planImageChanges(desired, read.kind, report);
+                rom.space.summary().pages.forEach((page, index) => {
+                    const used = (freeBefore[index] ?? 0) - page.free;
+                    if (used > 0) {
+                        report.pages.push({ page: index, bytes: used });
+                    }
+                });
+            } finally {
+                rebuild(this.changes);
+            }
+            delete report.before;
+            return report;
+        },
+        // Makes the changes of an Aseprite import (prepareAsepriteImport())
+        // the same way as those of a strings import, as one change.
+        async importChanges(report, onProgress = () => {}) {
+            return this.importStrings(report, onProgress);
         },
         // Makes the changes of a report from prepareImport(), as one change
         // in the list, so that one Undo takes the whole import back.
