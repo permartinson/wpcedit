@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
 ### Added
 - Changed images and sprites are marked (phase F.4): in the full frame list and the sprite list, an image or sprite that the changes have changed shows "Changed", and its name for screen readers ends in ", changed". "Show only changed" shows only those, with their number. The image windows show where the image is, its encoding and how many bytes it takes, and the same before the changes when they have changed it.
 - Import of Aseprite files (phase F.3): "Import Aseprite file" above the full frame list and the sprite list reads a file from the Aseprite export and first shows what the import would do, as the strings import does: which images or glyphs get new pixels where they are, which are written in free space (and how many bytes, per page), which are the same as now, and what is left out and why. Nothing changes until "Start import"; the import is one change, so Undo (now also above the two lists, with "Revert all" and the number of changes) takes it back. What the file shows is what counts: an image is the same if it gives the frame the file shows, and in a stacked range each changed image is written so that the game, drawing the images on top of each other, shows each frame as Aseprite does. Transparent pixels are bytes the image skips; in an image that skips nothing they become off, and so do the transparent pixels of a group of 8 that is only partly transparent. Images that share their place are changed together when they all get the same pixels; otherwise the ones that change are written in free space. Left out, with the reason: frames without an image number (added in Aseprite), frames exported with images on top, XOR images that changed (the encoder can't write XOR), glyphs of another size, colors that are not DMD colors, and images that fit neither where they are nor in free space. A file from another ROM gets a warning. Files that are not from the WPC Edit export are refused. The changes are kept with the string changes, so they are made again when the app is opened.
@@ -91,7 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/permartinson/wpcedit/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/permartinson/wpcedit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/permartinson/wpcedit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/permartinson/wpcedit/releases/tag/v0.2.0
