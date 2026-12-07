@@ -88,130 +88,157 @@ async function backToHome(page) {
   await expect(page.locator('.navigation')).toBeVisible();
 }
 
-test('every view passes axe, apart from the known problems', async ({ page }) => {
-  test.skip(!romName, `no ROM files found in ${romFolder}`);
-
+// The views are checked in several tests, so that Playwright runs them at
+// the same time. Each test loads the ROM itself.
+async function loadRom(page) {
   await page.goto('./');
-  await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
-  await check(page, 'home without a ROM');
-
   await page.setInputFiles('input[type=file]', join(romFolder, romName));
-  await expect(page.getByRole('button', { name: 'I understand and agree' })).toBeVisible();
-  await check(page, 'disclaimer');
   await page.getByRole('button', { name: 'I understand and agree' }).click();
   await expect(page.locator('.navigation')).toBeVisible();
-  await check(page, 'home with a ROM');
+}
 
-  await openFromHome(page, 'Full frame graphics');
-  await expect(page.locator('.list-item-fullframe').first()).toBeVisible();
-  await check(page, 'full frame list');
-  await page.locator('.list-item-fullframe').first().click();
-  await expect(page.locator('.modal-container')).toBeVisible();
-  await check(page, 'full frame window');
-  await page.locator('.modal-container select[name=exportselect]').selectOption('4');
-  await expect(page.getByRole('button', { name: 'Export range' })).toBeVisible();
-  await check(page, 'full frame window, Aseprite export');
-  await page.locator('.modal-container select[name=exportselect]').selectOption('0');
-  await page.locator('.modal-container .close-area button').click();
-  // The import report, with a changed image and a frame that is left out
-  const aseprite = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import Aseprite file' }).click();
-  await (await aseprite).setFiles(await changedImageFile(new Uint8Array(readFileSync(join(romFolder, romName))), romName, 0));
-  await expect(page.getByRole('dialog', { name: 'image-0.aseprite' }).getByRole('button', { name: 'Start import' })).toBeVisible();
-  await check(page, 'import Aseprite dialog');
-  await page.getByRole('dialog').getByRole('button', { name: 'Start import' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  // The changed image is marked, and can be shown alone
-  await page.getByText('Show only changed').click();
-  await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
-  await check(page, 'full frame list, only changed');
-  await page.locator('.list-item-fullframe').first().click();
-  await expect(page.locator('.modal-container .image-info')).toContainText(/^(Now .*Before the changes: |Encoding 0x)/);
-  await check(page, 'full frame window, changed image');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByText('Show only changed').click();
-  await backToHome(page);
-
-  await openFromHome(page, 'Sprites and fonts');
-  await expect(page.locator('.list-item-sprite').first()).toBeVisible();
-  await check(page, 'sprite list');
-  await page.locator('.list-item-sprite').first().click();
-  await expect(page.locator('.modal-container')).toBeVisible();
-  await check(page, 'sprite window');
-  await page.locator('.modal-container select[name=exportselect]').selectOption('4');
-  await expect(page.getByRole('button', { name: 'Export whole table' })).toBeVisible();
-  await check(page, 'sprite window, Aseprite export');
-  await page.locator('.modal-container select[name=exportselect]').selectOption('0');
-  await page.locator('.modal-container .close-area button').click();
-  await backToHome(page);
-
-  await openFromHome(page, 'Strings');
-  await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
-  await check(page, 'strings');
-  await page.getByRole('searchbox', { name: 'Search' }).fill('game');
-  await expect(page.getByRole('status')).toHaveText(/strings? found in \d+ tables?$/);
-  await check(page, 'strings search');
-  await page.locator('.string-table').getByRole('button', { name: /^Edit string/ }).first().click();
-  await expect(page.getByRole('dialog', { name: /^Edit string/ })).toBeVisible();
-  await check(page, 'edit string dialog');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  // The import report, with a changed text and one that is left out
-  const json = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName)))).strings.toJSON();
-  json.tables[0].entries[1].text = 'OK';
-  json.tables[0].entries.push({ key: 'game/9/9/999', text: 'NOPE' });
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import from JSON' }).click();
-  await (await chooser).setFiles({ name: 'strings.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
-  const importDialog = page.getByRole('dialog', { name: 'strings.json' });
-  await expect(importDialog.getByRole('button', { name: 'Start import' })).toBeVisible();
-  await check(page, 'import strings dialog');
-  await importDialog.getByRole('button', { name: 'Start import' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  // The ROM is changed, so it can be saved: the dialog asks about the checksum
-  await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
-  await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /Update checksum/ })).toBeChecked();
-  await check(page, 'save dialog');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await backToHome(page);
-
-  await openFromHome(page, 'Settings');
-  await check(page, 'settings');
-  await backToHome(page);
-
-  // Disabling the checksum changes the ROM, so that it can be saved and
-  // unloading it warns
-  await openFromHome(page, 'Checksum tool');
-  await check(page, 'checksum tool');
-  await page.getByRole('button', { name: 'Disable checksum' }).click();
-  await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
-  await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
-  await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
-  // The checksum test is turned off, so there is nothing to ask
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await check(page, 'save dialog, checksum off');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await page.locator('.bar-container').getByRole('button', { name: 'Unload ROM' }).click();
-  await expect(page.getByText('You have made modifications to this ROM.')).toBeVisible();
-  await check(page, 'unload warning');
-  await page.locator('.alert-container').getByRole('button', { name: 'Unload ROM' }).click();
-  await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
-
-  // A file that is not a WPC ROM gives an error
-  await page.setInputFiles('input[type=file]', {
-    name: 'not-a-rom.rom',
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.alloc(1024),
+test.describe('every view passes axe, apart from the known problems', () => {
+  test.beforeEach(() => {
+    test.skip(!romName, `no ROM files found in ${romFolder}`);
   });
-  await expect(page.locator('.alert-container').getByRole('button', { name: 'OK' })).toBeVisible();
-  await check(page, 'error dialog');
+  test.afterEach(() => {
+    test.info().annotations.push({ type: 'axe', description: JSON.stringify(found) });
+  });
 
-  test.info().annotations.push({ type: 'axe', description: JSON.stringify(found) });
+  test('home and disclaimer', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+    await check(page, 'home without a ROM');
+
+    await page.setInputFiles('input[type=file]', join(romFolder, romName));
+    await expect(page.getByRole('button', { name: 'I understand and agree' })).toBeVisible();
+    await check(page, 'disclaimer');
+    await page.getByRole('button', { name: 'I understand and agree' }).click();
+    await expect(page.locator('.navigation')).toBeVisible();
+    await check(page, 'home with a ROM');
+  });
+
+  test('error dialog', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+    // A file that is not a WPC ROM gives an error
+    await page.setInputFiles('input[type=file]', {
+      name: 'not-a-rom.rom',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.alloc(1024),
+    });
+    await expect(page.locator('.alert-container').getByRole('button', { name: 'OK' })).toBeVisible();
+    await check(page, 'error dialog');
+  });
+
+  test('full frames and the Aseprite import', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Full frame graphics');
+    await expect(page.locator('.list-item-fullframe').first()).toBeVisible();
+    await check(page, 'full frame list');
+    await page.locator('.list-item-fullframe').first().click();
+    await expect(page.locator('.modal-container')).toBeVisible();
+    await check(page, 'full frame window');
+    await page.locator('.modal-container select[name=exportselect]').selectOption('4');
+    await expect(page.getByRole('button', { name: 'Export range' })).toBeVisible();
+    await check(page, 'full frame window, Aseprite export');
+    await page.locator('.modal-container select[name=exportselect]').selectOption('0');
+    await page.locator('.modal-container .close-area button').click();
+    // The import report, with a changed image and a frame that is left out
+    const aseprite = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import Aseprite file' }).click();
+    await (await aseprite).setFiles(await changedImageFile(new Uint8Array(readFileSync(join(romFolder, romName))), romName, 0));
+    await expect(page.getByRole('dialog', { name: 'image-0.aseprite' }).getByRole('button', { name: 'Start import' })).toBeVisible();
+    await check(page, 'import Aseprite dialog');
+    await page.getByRole('dialog').getByRole('button', { name: 'Start import' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    // The changed image is marked, and can be shown alone
+    await page.getByText('Show only changed').click();
+    await expect(page.locator('.list-item-fullframe')).toHaveCount(1);
+    await check(page, 'full frame list, only changed');
+    await page.locator('.list-item-fullframe').first().click();
+    await expect(page.locator('.modal-container .image-info')).toContainText(/^(Now .*Before the changes: |Encoding 0x)/);
+    await check(page, 'full frame window, changed image');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByText('Show only changed').click();
+  });
+
+  test('sprites and fonts', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Sprites and fonts');
+    await expect(page.locator('.list-item-sprite').first()).toBeVisible();
+    await check(page, 'sprite list');
+    await page.locator('.list-item-sprite').first().click();
+    await expect(page.locator('.modal-container')).toBeVisible();
+    await check(page, 'sprite window');
+    await page.locator('.modal-container select[name=exportselect]').selectOption('4');
+    await expect(page.getByRole('button', { name: 'Export whole table' })).toBeVisible();
+    await check(page, 'sprite window, Aseprite export');
+    await page.locator('.modal-container select[name=exportselect]').selectOption('0');
+    await page.locator('.modal-container .close-area button').click();
+  });
+
+  test('strings, the string dialogs and the save dialog', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Strings');
+    await expect(page.locator('.string-table tbody tr').first()).toBeVisible();
+    await check(page, 'strings');
+    await page.getByRole('searchbox', { name: 'Search' }).fill('game');
+    await expect(page.getByRole('status')).toHaveText(/strings? found in \d+ tables?$/);
+    await check(page, 'strings search');
+    await page.locator('.string-table').getByRole('button', { name: /^Edit string/ }).first().click();
+    await expect(page.getByRole('dialog', { name: /^Edit string/ })).toBeVisible();
+    await check(page, 'edit string dialog');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    // The import report, with a changed text and one that is left out
+    const json = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName)))).strings.toJSON();
+    json.tables[0].entries[1].text = 'OK';
+    json.tables[0].entries.push({ key: 'game/9/9/999', text: 'NOPE' });
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import from JSON' }).click();
+    await (await chooser).setFiles({ name: 'strings.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    const importDialog = page.getByRole('dialog', { name: 'strings.json' });
+    await expect(importDialog.getByRole('button', { name: 'Start import' })).toBeVisible();
+    await check(page, 'import strings dialog');
+    await importDialog.getByRole('button', { name: 'Start import' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    // The ROM is changed, so it can be saved: the dialog asks about the checksum
+    await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
+    await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Update checksum/ })).toBeChecked();
+    await check(page, 'save dialog');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('settings, checksum tool and unload warning', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Settings');
+    await check(page, 'settings');
+    await backToHome(page);
+
+    // Disabling the checksum changes the ROM, so that it can be saved and
+    // unloading it warns
+    await openFromHome(page, 'Checksum tool');
+    await check(page, 'checksum tool');
+    await page.getByRole('button', { name: 'Disable checksum' }).click();
+    await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
+    await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();
+    await expect(page.getByRole('dialog', { name: 'Save ROM' })).toBeVisible();
+    // The checksum test is turned off, so there is nothing to ask
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await check(page, 'save dialog, checksum off');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.locator('.bar-container').getByRole('button', { name: 'Unload ROM' }).click();
+    await expect(page.getByText('You have made modifications to this ROM.')).toBeVisible();
+    await check(page, 'unload warning');
+    await page.locator('.alert-container').getByRole('button', { name: 'Unload ROM' }).click();
+    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+  });
 });
 
 test('views have a page title, move focus to the heading and describe images', async ({ page }) => {
