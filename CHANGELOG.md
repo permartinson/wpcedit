@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npm audit` reports 0 vulnerabilities (it reported 7). `cross-spawn` is held at 7.1.2 or later and `glob` at 15 or later with `overrides` in `package.json`, since eslint and vite-plugin-pwa (through workbox-build) still ask for older versions. Vue is updated from 3.5.x to 3.5.47 within the same range, for a fix in `@vue/server-renderer` (not used by the app). All of these are only used when building and testing, except Vue. The build has the same files and the same 45 precached entries as before.
 
 ### Changed
+- Updated the WPCEdit.js library from 1.3.1 to 1.3.2. Glyphs right after their font table can now be changed where they are: the Aseprite import no longer has to write them in free space (in the 11 test ROMs, 1,746 of 16,054 glyphs were refused before, none now). The "Known issues" in the README no longer list it. The export snapshots and the screen snapshots are unchanged.
 - `npm run check` runs faster: the Aseprite import test of every ROM is split into four files (`tests/asepriteImportRoms1-4.test.js`), and the axe screen test into six tests, so that they run at the same time. Here Vitest went from 93 to 63 seconds, and the longest axe test from 36 to 12 seconds. The tests check the same as before.
 - The test folders and files are called snapshots instead of facit, as in the WPCEdit.js library: `tests/snapshots/` (the export), `tests/screen/snapshots/` (the screen tests) and `tests/exportSnapshot.test.js`. The files themselves are unchanged.
 
