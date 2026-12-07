@@ -1,7 +1,7 @@
 /**
  * Screen tests: the app is started in a real browser, a ROM is loaded and
  * every view is opened. What is drawn in each DMD is read back dot by dot
- * (see dmdReader.mjs) and compared with a saved facit in facit/, as
+ * (see dmdReader.mjs) and compared with a saved snapshot in snapshots/, as
  * fingerprints. The full frame and sprite lists are also compared with what
  * the WPCEdit.js library decodes, dot by dot.
  *
@@ -9,7 +9,7 @@
  * ../js/wpcedit.js/roms, like the other tests. ROMs that are missing are
  * shown as skipped.
  *
- * To regenerate the facit after an intended change: npm run test:screen:update
+ * To regenerate the snapshots after an intended change: npm run test:screen:update
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -126,9 +126,9 @@ for (const [id, description] of Object.entries(screenRoms)) {
 
     const data = readRom(name);
     const rom = WPCEdit.load(data);
-    const facit = [`# ${description}`];
+    const snapshot = [`# ${description}`];
     const record = (label, dmds) => {
-      dmds.forEach((dmd, n) => facit.push(`${label} ${dmd.kind} ${n}: ${fingerprint(dmd)}`));
+      dmds.forEach((dmd, n) => snapshot.push(`${label} ${dmd.kind} ${n}: ${fingerprint(dmd)}`));
     };
 
     let firstSprite = 0;
@@ -139,7 +139,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
       await expect(page.getByText(name)).toBeVisible();
       await expect(page.locator('.bar-title')).toHaveText('Home');
       // The plain orange dots can be read back exactly, the plasma display
-      // cannot. The facit is therefore made with orange dots, and the
+      // cannot. The snapshot is therefore made with orange dots, and the
       // plasma display is compared with them in "display styles" below.
       await setDisplayStyle(page, '1');
     });
@@ -239,7 +239,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
     });
 
     expect(errors, 'errors in the browser console').toEqual([]);
-    expect(facit.join('\n') + '\n').toMatchSnapshot(`${id}.txt`);
+    expect(snapshot.join('\n') + '\n').toMatchSnapshot(`${id}.txt`);
   });
 }
 

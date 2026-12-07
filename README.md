@@ -20,9 +20,9 @@ npm run dev      # start the app at http://localhost:8080/wpcedit/
 npm run dev:local  # the same, with the library source in ../js/wpcedit.js
 npm run lint
 npm test         # tests; the ROM tests use ROM files in ../js/wpcedit.js/roms
-npm run test:update  # regenerate the export facit after an intended change
+npm run test:update  # regenerate the export snapshots after an intended change
 npm run test:screen  # screen tests in Chromium (needs npm run build first)
-npm run test:screen:update  # regenerate the screen facit after an intended change
+npm run test:screen:update  # regenerate the screen snapshots after an intended change
 npm run test:coverage  # which parts of src/ the Vitest tests run (report in coverage/)
 npm run check    # lint, tests, build and screen tests; exit code 0 = OK
 npm run build    # build the app to dist/

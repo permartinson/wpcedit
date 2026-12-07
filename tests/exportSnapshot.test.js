@@ -1,16 +1,16 @@
 /**
- * Facit tests for the export ("golden master").
+ * Snapshot tests for the export ("golden master").
  *
  * For every ROM file, a selection of full frame images, merged images and
  * sprites is exported as a data array, a BMP and an inverted BMP, the same
  * way the app does it. A fingerprint of each export is compared with a saved
- * facit file in tests/facit/. If an export changes, the test fails and the
+ * snapshot file in tests/snapshots/. If an export changes, the test fails and the
  * diff shows which image it was.
  *
- * Facit files are named after the first 10 characters of the ROM's SHA-1,
+ * Snapshot files are named after the first 10 characters of the ROM's SHA-1,
  * like in the library. They hold fingerprints only, never ROM data.
  *
- * To regenerate the facit after an intended change: npm run test:update
+ * To regenerate the snapshots after an intended change: npm run test:update
  */
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -21,7 +21,7 @@ import { romFolder, romFiles, readRom } from './romFiles.js';
 
 vi.mock('../src/stores/idb.js', () => ({ get: async () => undefined, set: async () => {} }));
 
-const facitFolder = join(import.meta.dirname, 'facit');
+const snapshotFolder = join(import.meta.dirname, 'snapshots');
 
 function fingerprint(data) {
   return createHash('sha1').update(data).digest('hex').slice(0, 12);
@@ -72,7 +72,7 @@ function describeExports(store) {
   return lines.join('\n') + '\n';
 }
 
-describe('export facit', () => {
+describe('export snapshots', () => {
   if (romFiles.length === 0) {
     it.skip(`no ROM files found in ${romFolder}`, () => {});
     return;
@@ -84,6 +84,6 @@ describe('export facit', () => {
     const data = readRom(name);
     const id = createHash('sha1').update(data).digest('hex').slice(0, 10);
     expect(store.loadRom(data, name).error).toBeFalsy();
-    await expect(describeExports(store)).toMatchFileSnapshot(join(facitFolder, `${id}.txt`));
+    await expect(describeExports(store)).toMatchFileSnapshot(join(snapshotFolder, `${id}.txt`));
   });
 });

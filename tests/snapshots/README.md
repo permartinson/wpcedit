@@ -1,8 +1,8 @@
-# Export facit files
+# Export snapshot files
 
-Each file holds fingerprints of what the app exports from one ROM: the data array, the BMP and the inverted BMP of a selection of full frame images, merged images and sprites (the first and last of each table). Files are named after the first 10 characters of the ROM's SHA-1, like the facit files of the WPCEdit.js library, so your ROM files can be named anything. They hold fingerprints only, never ROM data.
+Each file holds fingerprints of what the app exports from one ROM: the data array, the BMP and the inverted BMP of a selection of full frame images, merged images and sprites (the first and last of each table). Files are named after the first 10 characters of the ROM's SHA-1, like the snapshot files of the WPCEdit.js library, so your ROM files can be named anything. They hold fingerprints only, never ROM data.
 
-| Facit file | ROM |
+| Snapshot file | ROM |
 |---|---|
 | `b18c4e2cc9.txt` | Cactus Canyon, cc_g11.1_2 |
 | `adaf6b07d2.txt` | Cactus Canyon, cc_g11.1_3 |
@@ -23,4 +23,4 @@ The diff shows which line changed, for example `fullframe 17` or `sprite 3/45`, 
 - If the change was **not** intended, the code change broke something.
 - If the change **was** intended (for example a bug fix, or a new version of the library that decodes an image differently), run `npm run test:update`, check the diff in git, and explain the change in the pull request and in `CHANGELOG.md`.
 
-A ROM without a facit file gets one written the first time the tests run.
+A ROM without a snapshot file gets one written the first time the tests run.

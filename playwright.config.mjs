@@ -4,8 +4,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/screen',
-  // Facit files are the same on every computer, so no platform in the name
-  snapshotPathTemplate: '{testDir}/facit/{arg}{ext}',
+  // Snapshot files are the same on every computer, so no platform in the name
+  snapshotPathTemplate: '{testDir}/snapshots/{arg}{ext}',
   // Screenshots and traces of failed tests (ignored by git)
   outputDir: 'test-results',
   fullyParallel: true,

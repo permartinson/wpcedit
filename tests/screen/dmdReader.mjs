@@ -5,7 +5,7 @@
 // only), 2 = 60 % (first plane only), 3 = 100 % (both planes). The result is
 // a string of 4096 digits, row by row. This makes the comparison independent
 // of small differences in how browsers and graphics cards draw circles and
-// glow, so the same facit works on every computer.
+// glow, so the same snapshots work on every computer.
 
 // Added to the page before the app starts: lets the test read WebGL canvases
 // (the plasma display) after they have been drawn. Changes nothing visible.
