@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The `execa` development dependency. The deploy script (`npm run gh-pages-deploy`) uses Node's own `child_process` instead, which also removes the old `cross-spawn` 6 that `npm audit` reported. The script now goes back to the branch it started on (`main`) instead of `master`, which no longer exists.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
