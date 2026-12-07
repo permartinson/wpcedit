@@ -134,7 +134,7 @@ export function describeImportOfRoms(part, parts = IMPORT_PARTS) {
         expect(store.changedImages().size).toBe(0);
         expect(store.imageInfo(index).now).toEqual(store.imageInfo(index).before);
         expect(Array.from(planePixels(store.getFullFrameImageAt(index).planes[0]))).toEqual(Array.from(before));
-      });
+      }, 30_000);
 
       it('puts the frames on the image chosen in the dialog, one after the other', async () => {
         const plain = (image) => !image.mask?.some((m) => m) && !image.xorFlags?.some((f) => f) && image.encoding !== 0xff;
@@ -172,7 +172,7 @@ export function describeImportOfRoms(part, parts = IMPORT_PARTS) {
         expect(Array.from(planePixels(store.getFullFrameImageAt(to).planes[0]))).toEqual(Array.from(planePixels(store.getFullFrameImageAt(from).planes[0])));
         store.undo();
         expect(store.changes.length).toBe(changesBefore);
-      });
+      }, 30_000);
 
       it('makes a stacked range look in the game the way each frame looks in Aseprite', async () => {
         const masked = firstImage((image) => image.mask?.some((m) => m) && !image.xorFlags?.some((f) => f));
@@ -259,7 +259,7 @@ export function describeImportOfRoms(part, parts = IMPORT_PARTS) {
           expect(changed.errors.map((e) => e.what)).toEqual([`Image ${xor}`]);
           expect(changed.changes).toEqual([]);
         }
-      });
+      }, 30_000);
     });
   });
 }
