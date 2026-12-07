@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `npm audit` reports 0 vulnerabilities (it reported 7). `cross-spawn` is held at 7.1.2 or later and `glob` at 15 or later with `overrides` in `package.json`, since eslint and vite-plugin-pwa (through workbox-build) still ask for older versions. Vue is updated from 3.5.x to 3.5.47 within the same range, for a fix in `@vue/server-renderer` (not used by the app). All of these are only used when building and testing, except Vue. The build has the same files and the same 45 precached entries as before.
+
 ### Removed
 - The `execa` development dependency. The deploy script (`npm run gh-pages-deploy`) uses Node's own `child_process` instead, which also removes the old `cross-spawn` 6 that `npm audit` reported. The script now goes back to the branch it started on (`main`) instead of `master`, which no longer exists.
 
