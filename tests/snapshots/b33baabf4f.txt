@@ -92,7 +92,7 @@ sprite 39/16: data 8a80575b36fd  bmp 77cc57dbf269  bmp-inverted 4d69515820e5
 sprite 40/1: data 77393532dbd9  bmp b57b1014c728  bmp-inverted 2c69d6738767
 sprite 40/18: data 37a4a64618d2  bmp 694c1e44d326  bmp-inverted a61d5d6af251
 sprite 41/1: data 77be24188683  bmp eb2f53e4ac75  bmp-inverted 029aaeb01885
-sprite 41/26: data f98b2189d00b  bmp 30fe84848fdf  bmp-inverted 69390edb455a
+sprite 41/25: data c4d62c851615  bmp 2db46271a995  bmp-inverted 52ce3d3f216c
 sprite 42/1: data 796b3c836267  bmp b64cd3cd4f7c  bmp-inverted b86d7d018966
 sprite 42/8: data a7eb821bde21  bmp 46528b7c17e9  bmp-inverted 3335e34b3a89
 sprite 43/1: data 1f6feab4c504  bmp 3729b08ff75b  bmp-inverted 586ff50f5fb5

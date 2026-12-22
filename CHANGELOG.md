@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- ROMs of games with a segment display can be opened: Funhouse, Harley-Davidson and The Machine: Bride of Pin-Bot. Their strings can be read, changed and saved. They have no graphics, so the views for full frames and sprites are empty.
+
+### Changed
+- Updated the WPCEdit.js library from 1.4.0 to 1.5.0, which reads the images and fonts of every WPC game the way the game does (see Fixed). The screen snapshots are unchanged.
+
+### Fixed
+- All full frame images are shown in games where most or some were missing or wrong: Tales of the Arabian Nights (1,408, was 12), Black Rose (336, was 164), Gilligan's Island (294, was 0), The Party Zone (241, was 62), Slugfest (211, was 20), Terminator 2 (182, was 9), Doctor Who and Junk Yard 0.3.
+- Sprite and font tables that were missing are shown (White Water, Corvette, No Good Gofers), and tables that were other data are gone (Black Rose, Star Trek: The Next Generation, Hurricane, Slugfest). In the export snapshots four sprites change in Medieval Madness (28/1, 28/4, 38/1 and 38/16), and in Cirqus Voltaire a character that was other data is gone (41/26).
+- Changed images show in the game also in Road Show, where many didn't, and in games that store images in 0x0A and 0x0B, where a few came out wrong.
+
 ## [0.5.2] - 2026-12-22
 
 ### Changed
