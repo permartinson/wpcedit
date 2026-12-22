@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated the WPCEdit.js library from 1.3.2 to 1.4.0, where the code is cleaned up and two errors are fixed (see Fixed). The screen snapshots are unchanged.
+
+### Fixed
+- Sprites in four shades that are taller than the display (33 to 64 rows) are shown and exported right. One of their two planes was read from the wrong place, so it was moved up and ended with parts of the next sprite. In the 11 test ROMs 37 sprites change: Fish Tales 12, Medieval Madness 8, Cirqus Voltaire 7, Monster Bash 6 and Attack from Mars 4. In the export snapshots one line changes in each of Fish Tales (sprite 21/1), Medieval Madness (36/1) and Cirqus Voltaire (47/1). Aseprite files of these sprites that were exported before have the old picture: export them again before you change them.
+- A new checksum is found for every changed ROM and version. Before, the search failed for some of them.
+
 ## [0.5.1] - 2026-12-07
 
 ### Security
