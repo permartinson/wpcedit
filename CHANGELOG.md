@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-12-23
 
 ### Added
-- An Adjustments view with the adjustments in the game's service menu, in two groups: the game's own, and the standard ones that all games have. It shows the factory value and the possible values of each, and has a search. Values that depend on the country are marked. The adjustments can't be changed.
+- A Game adjustments view with the adjustments in the game's service menu, in two groups: the feature adjustments, which are the game's own, and the standard ones that all games have. It shows the factory value and the possible values of each, and has a search. Values that depend on the country are marked. The adjustments can't be changed.
 
 ### Changed
 - Updated the WPCEdit.js library from 1.6.0 to 1.7.0, which reads the adjustments, and finds all strings of League Champ: 3,777 instead of 2,715. The export snapshots and the screen snapshots are unchanged.

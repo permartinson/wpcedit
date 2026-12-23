@@ -37,7 +37,7 @@
 
     const MainStore = useMainStore(store);
 
-    const groupNames = { game: "The game's own adjustments", standard: 'Standard adjustments' };
+    const groupNames = { game: 'Feature adjustments', standard: 'Standard adjustments' };
 
     // The adjustments in the service menu of the game, to read only
     export default {
@@ -61,7 +61,7 @@
         return { romRevision };
       },
       beforeRouteEnter() {
-        MainStore.setViewTitle("Adjustments");
+        MainStore.setViewTitle("Game adjustments");
         MainStore.isAtHomeView = false;
       },
       computed: {

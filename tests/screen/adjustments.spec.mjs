@@ -1,5 +1,5 @@
 /**
- * The Adjustments view shows the adjustments that the WPCEdit.js library
+ * The Game adjustments view shows the adjustments that the WPCEdit.js library
  * reads, in two groups, and the search finds them. One game is from 1992, the
  * other from 1997.
  *
@@ -31,14 +31,14 @@ for (const { id, game, row } of games) {
     await page.goto('./');
     await page.setInputFiles('input[type=file]', join(romFolder, romName));
     await page.getByRole('button', { name: 'I understand and agree' }).click();
-    await page.locator('.navigation').getByText('Adjustments', { exact: true }).click();
-    await expect(page).toHaveTitle('Adjustments – WPC Edit');
+    await page.locator('.navigation').getByText('Game adjustments', { exact: true }).click();
+    await expect(page).toHaveTitle('Game adjustments – WPC Edit');
 
-    // The game's own are open and the standard ones closed
+    // The feature adjustments are open and the standard ones closed
     const group = (name) => page.getByRole('region', { name });
-    const own = group(/^The game's own adjustments/);
+    const feature = group(/^Feature adjustments/);
     const standard = group(/^Standard adjustments/);
-    await expect(own.getByRole('rowheader')).toHaveText(names('game'));
+    await expect(feature.getByRole('rowheader')).toHaveText(names('game'));
     await expect(standard.getByRole('table')).toBeHidden();
     await standard.getByRole('button').click();
     await expect(standard.getByRole('rowheader')).toHaveText(names('standard'));
@@ -52,7 +52,7 @@ for (const { id, game, row } of games) {
     // is one that depends on the country.
     await page.getByRole('searchbox', { name: 'Search' }).fill('game pricing');
     await expect(page.getByRole('status')).toHaveText('1 adjustment found');
-    await expect(own).toBeHidden();
+    await expect(feature).toBeHidden();
     const pricing = standard.getByRole('row').last();
     await expect(pricing).toContainText('Depends on country');
     await expect(pricing.getByRole('listitem')).toHaveCount(0);
@@ -64,6 +64,6 @@ for (const { id, game, row } of games) {
     await page.getByRole('searchbox', { name: 'Search' }).fill('no such adjustment');
     await expect(page.getByRole('status')).toHaveText('0 adjustments found');
     await page.getByRole('searchbox', { name: 'Search' }).fill('');
-    await expect(own.getByRole('table')).toBeVisible();
+    await expect(feature.getByRole('table')).toBeVisible();
   });
 }

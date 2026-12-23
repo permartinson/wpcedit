@@ -246,18 +246,18 @@ for (const [id, game] of Object.entries(games)) {
     await expect(scoresDialog).toBeHidden();
     expect(await focusedName(page)).toBe('Edit highscores');
 
-    // 10. Adjustments: close and open a group, search, and open a long list
+    // 10. Game adjustments: close and open a group, search, and open a long list
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');
-    await tabTo(page, 'Adjustments');
+    await tabTo(page, 'Game adjustments');
     await page.keyboard.press('Enter');
-    await viewHasLoaded(page, 'Adjustments');
-    const ownTable = page.getByRole('region', { name: /^The game's own adjustments/ }).getByRole('table');
+    await viewHasLoaded(page, 'Game adjustments');
+    const featureTable = page.getByRole('region', { name: /^Feature adjustments/ }).getByRole('table');
     const standardTable = page.getByRole('region', { name: /^Standard adjustments/ }).getByRole('table');
-    await tabTo(page, /^The game's own adjustments/);
+    await tabTo(page, /^Feature adjustments/);
     await page.keyboard.press('Enter');
-    await expect(ownTable).toBeHidden();
+    await expect(featureTable).toBeHidden();
     await tabTo(page, /^Standard adjustments/);
     await page.keyboard.press('Space');
     await expect(standardTable).toBeVisible();

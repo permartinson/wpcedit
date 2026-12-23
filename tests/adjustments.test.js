@@ -1,4 +1,4 @@
-// Tests for the Adjustments view: how the values are written, the search,
+// Tests for the Game adjustments view: how the values are written, the search,
 // and what the store gives the view for each ROM.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';

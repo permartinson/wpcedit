@@ -1,4 +1,4 @@
-// Helpers for the Adjustments view: the adjustments of the game as the view
+// Helpers for the Game adjustments view: the adjustments of the game as the view
 // shows them, and the search in them.
 
 // "ALL OFF": a value that the menu shows without any digit

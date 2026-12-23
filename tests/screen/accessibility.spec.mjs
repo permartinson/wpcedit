@@ -251,7 +251,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
 
   test('adjustments', async ({ page }) => {
     await loadRom(page);
-    await openFromHome(page, 'Adjustments');
+    await openFromHome(page, 'Game adjustments');
     await page.getByRole('button', { name: /^Standard adjustments/ }).click();
     await expect(page.locator('.adjustment-table')).toHaveCount(2);
     await check(page, 'adjustments');
