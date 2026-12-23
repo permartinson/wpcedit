@@ -226,7 +226,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
     // Each window is checked with a problem shown by a field
     await page.getByRole('button', { name: 'Edit highscores' }).click();
     const scoresDialog = page.getByRole('dialog', { name: 'Edit highscores' });
-    await scoresDialog.getByRole('group', { name: 'Champion' }).getByRole('textbox', { name: 'Initials' }).fill('A');
+    await scoresDialog.getByRole('group', { name: 'Grand Champion' }).getByRole('textbox', { name: 'Initials' }).fill('A');
     await scoresDialog.getByRole('group', { name: 'Highscore 4' }).getByRole('textbox', { name: 'Score' }).fill('A');
     await scoresDialog.getByRole('button', { name: 'Save' }).click();
     await expect(scoresDialog.getByText('Write the whole score in digits.')).toBeVisible();

@@ -81,12 +81,12 @@ for (const { id, game, version, newVersion } of games) {
     await page.getByRole('button', { name: 'Edit highscores' }).click();
     const scoresDialog = page.getByRole('dialog', { name: 'Edit highscores' });
     const field = (place, label) => scoresDialog.getByRole('group', { name: place }).getByRole('textbox', { name: label });
-    await field('Champion', 'Initials').fill('per');
-    await field('Champion', 'Score').fill(String(before[1].score - unit));
+    await field('Grand Champion', 'Initials').fill('per');
+    await field('Grand Champion', 'Score').fill(String(before[1].score - unit));
     await scoresDialog.getByRole('button', { name: 'Save' }).click();
     await expect(field('Highscore 1', 'Score')).toHaveAccessibleDescription(/^The score can't be higher than the one above\./);
     const champion = before[0].score + unit;
-    await field('Champion', 'Score').fill(String(champion));
+    await field('Grand Champion', 'Score').fill(String(champion));
     await scoresDialog.getByRole('button', { name: 'Save' }).click();
     await expect(scoresDialog).toBeHidden();
     await expect(rows.nth(0)).toContainText(`PER${inDigits(champion)}`);

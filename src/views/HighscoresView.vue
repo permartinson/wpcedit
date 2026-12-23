@@ -27,7 +27,7 @@
                     <StandardButton size="small" @click="editing = true">Edit highscores</StandardButton>
                     <template v-if="game.scoresInSomeCountries.length > 0">
                         <h2 class="label-md countries">Other scores in some countries</h2>
-                        <p class="body-sm">In some countries, set with switches in the machine, this game starts with other scores, from the champion to highscore 4. If you change the scores, the new ones are used in every country.</p>
+                        <p class="body-sm">In some countries, set with switches in the machine, this game starts with other scores, from the Grand Champion to highscore 4. If you change the scores, the new ones are used in every country.</p>
                         <ul class="body-sm">
                             <li v-for="scores in game.scoresInSomeCountries" :key="scores.join()" class="mono">{{ scores.map(formatScore).join(' / ') }}</li>
                         </ul>

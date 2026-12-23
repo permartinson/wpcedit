@@ -2,7 +2,7 @@
 // scores of the game as the views show them, and the checks of what is
 // typed. The library checks the same things again when a change is made.
 
-export const placeNames = ['Champion', 'Highscore 1', 'Highscore 2', 'Highscore 3', 'Highscore 4'];
+export const placeNames = ['Grand Champion', 'Highscore 1', 'Highscore 2', 'Highscore 3', 'Highscore 4'];
 
 const longestName = 16;
 
