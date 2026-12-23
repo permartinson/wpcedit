@@ -8,6 +8,7 @@ import FullFrameView from './views/FullFrameView.vue';
 import SpritesView from './views/SpritesView.vue';
 import StringsView from './views/StringsView.vue';
 import HighscoresView from './views/HighscoresView.vue';
+import AdjustmentsView from './views/AdjustmentsView.vue';
 import ChecksumView from './views/ChecksumView.vue';
 import SettingsView from './views/SettingsView.vue';
 import './registerServiceWorker'
@@ -32,6 +33,10 @@ const routes = [
     {
         path: '/wpcedit/highscores',
         component: HighscoresView
+    },
+    {
+        path: '/wpcedit/adjustments',
+        component: AdjustmentsView
     },
     {
         path: '/wpcedit/checksum',

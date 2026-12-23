@@ -81,6 +81,9 @@ export default {
 .highscores {
     background-image: var(--icon-highscores);
 }
+.adjustments {
+    background-image: var(--icon-adjustments);
+}
 .settings {
     background-image: var(--icon-settings);
 }

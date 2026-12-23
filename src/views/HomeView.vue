@@ -6,6 +6,7 @@
         <FeatureButton icon="sprites" to="/wpcedit/sprites">Sprites and fonts</FeatureButton>
         <FeatureButton icon="strings" to="/wpcedit/strings">Strings</FeatureButton>
         <FeatureButton icon="highscores" to="/wpcedit/highscores">Highscores</FeatureButton>
+        <FeatureButton icon="adjustments" to="/wpcedit/adjustments">Adjustments</FeatureButton>
         <FeatureButton icon="checksum" to="/wpcedit/checksum">Checksum and metadata</FeatureButton>
         <FeatureButton icon="settings" to="/wpcedit/settings">Settings</FeatureButton>
     </div>
@@ -125,7 +126,9 @@
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: center;
-    margin-top: var(--space-xl);
+    /* Four buttons in a row at most */
+    max-width: 72rem;
+    margin: var(--space-xl) auto 0;
   }
   .navigation a {
     text-decoration: none;

@@ -51,6 +51,8 @@ const knownViolations = {
   'full frame window, changed image': [],
   'highscores': [],
   'edit highscores dialog': [],
+  'adjustments': [],
+  'adjustments, search and open list': [],
   'checksum and metadata': [],
   'checksum and metadata, changed': [],
   'edit name and version dialog': [],
@@ -245,6 +247,17 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await nameDialog.getByRole('button', { name: 'Save' }).click();
     await expect(nameDialog).toBeHidden();
     await check(page, 'checksum and metadata, changed');
+  });
+
+  test('adjustments', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Adjustments');
+    await page.getByRole('button', { name: /^Standard adjustments/ }).click();
+    await expect(page.locator('.adjustment-table')).toHaveCount(2);
+    await check(page, 'adjustments');
+    await page.getByRole('searchbox', { name: 'Search' }).fill('game pricing');
+    await page.getByText(/values of GAME PRICING/).click();
+    await check(page, 'adjustments, search and open list');
   });
 
   test('settings, checksum and unload warning', async ({ page }) => {

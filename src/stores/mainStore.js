@@ -7,6 +7,7 @@ import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
 import { gameChangeSteps, readGame } from "../helpers/game.js";
+import { readAdjustments } from "../helpers/adjustments.js";
 import { readAseprite, writeAseprite } from "../helpers/aseprite.js";
 import { OFF, TRANSPARENT, dmdSprite, maskPixels, planePixels, readDmdSprite, spriteMap } from "../helpers/dmdAseprite.js";
 
@@ -1142,6 +1143,10 @@ export const useMainStore = defineStore('mainStore', {
                 return [];
             }
             return rom.strings.tables().filter((table) => table.language === null || table.language === language);
+        },
+        // The adjustments in the service menu (see helpers/adjustments.js)
+        getAdjustments() {
+            return rom ? readAdjustments(rom) : { game: [], standard: [] };
         },
         setStringLanguage(language) {
             this.stringLanguage = language;

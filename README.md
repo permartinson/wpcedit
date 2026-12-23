@@ -11,6 +11,8 @@ The strings can be edited. A text that fits is written where it is; a longer tex
 
 The Highscores view shows the highscores that the game starts with, and they can be changed. The game keeps its highscores in its own memory, so new ones show only after a factory reset, which also resets the game's settings. Under Checksum and metadata you can change the name and version that the game shows in its service menu.
 
+The Adjustments view lists the adjustments in the game's service menu: the game's own, and the standard ones that all games have. It shows their factory values and which values they can have, and has a search. They can't be changed. Some default values depend on the country that the machine is set up for, and are marked.
+
 ## Development
 
 Requires Node.js 22.12 or later.

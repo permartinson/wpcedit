@@ -246,7 +246,29 @@ for (const [id, game] of Object.entries(games)) {
     await expect(scoresDialog).toBeHidden();
     expect(await focusedName(page)).toBe('Edit highscores');
 
-    // 10. Change the ROM (disable the checksum), save it, then unload it
+    // 10. Adjustments: close and open a group, search, and open a long list
+    await tabTo(page, 'Back', { key: 'Shift+Tab' });
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Home');
+    await tabTo(page, 'Adjustments');
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Adjustments');
+    const ownTable = page.getByRole('region', { name: /^The game's own adjustments/ }).getByRole('table');
+    const standardTable = page.getByRole('region', { name: /^Standard adjustments/ }).getByRole('table');
+    await tabTo(page, /^The game's own adjustments/);
+    await page.keyboard.press('Enter');
+    await expect(ownTable).toBeHidden();
+    await tabTo(page, /^Standard adjustments/);
+    await page.keyboard.press('Space');
+    await expect(standardTable).toBeVisible();
+    await tabTo(page, 'Search', { key: 'Shift+Tab' });
+    await page.keyboard.type('game pricing');
+    await expect(page.getByRole('status')).toHaveText('1 adjustment found');
+    await tabTo(page, /values of GAME PRICING$/);
+    await page.keyboard.press('Enter');
+    await expect(standardTable.getByRole('listitem').first()).toBeVisible();
+
+    // 11. Change the ROM (disable the checksum), save it, then unload it
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');
