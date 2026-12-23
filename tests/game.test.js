@@ -132,18 +132,13 @@ describe('the game in the store', () => {
     expect(store.changes).toEqual([{ type: 'game', name: 'MY GAME' }]);
   });
 
-  it('has the version that was chosen last, here or in the checksum view', () => {
-    const name = romFiles.find((file) => WPCEdit.load(readRom(file)).game.versionStyle === 'number');
-    if (!name) {
-      return;
-    }
-    store.loadRom(readRom(name), name);
-    store.updateChecksum(42);
-    expect(store.game.version).toBe('42');
-    store.editGame({ version: '43' });
-    expect(store.game.version).toBe('43');
-    expect(saved().game.version).toBe('43');
-    store.updateChecksum(44);
-    expect(saved().game.version).toBe('44');
+  it('has a checksum that follows a new version', () => {
+    store.loadRom(readRom(romFiles[0]), romFiles[0]);
+    const version = store.game.versionStyle === 'decimal' ? '4.2' : '42';
+    store.updateChecksum();
+    store.editGame({ version });
+    expect(store.storedChecksum.slice(2)).toBe('42');
+    expect(store.updateChecksum()).toBe(0);
+    expect(saved().game.version).toBe(version);
   });
 });

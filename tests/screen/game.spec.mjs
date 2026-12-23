@@ -117,21 +117,20 @@ for (const { id, game, version, newVersion } of games) {
     await page.reload();
     await expect(topBar.getByText('A NAME OF 16 CH.')).toBeVisible();
 
-    // The checksum view says where the version of the game is changed
+    // The checksum follows a new version, so there is nothing to update
     await page.locator('.navigation').getByText('Checksum and metadata').click();
-    if (version.includes('.')) {
-      await expect(page.getByText(`It shows version ${newVersion}, which you change under Metadata below.`)).toBeVisible();
-    } else {
-      await expect(page.getByText('This game shows the version byte as its version')).toBeVisible();
-      await expect(page.getByRole('spinbutton', { name: 'Desired game version' })).toHaveValue(newVersion);
-      // A new version under Metadata is also the one for the checksum
-      await page.getByRole('button', { name: 'Edit name and version' }).click();
-      await versionField.fill('13');
-      await versionField.press('Enter');
-      await page.getByRole('button', { name: 'Update checksum' }).click();
-      await expect(page.getByText('The version byte matches the current checksum')).toBeVisible();
-      await expect(info).toContainText('Version13');
-    }
+    await expect(page.getByRole('spinbutton')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit name and version' }).click();
+    await versionField.fill(version);
+    await versionField.press('Enter');
+    await expect(info).toContainText(`Version${version}`);
+    await page.getByRole('button', { name: 'Update checksum' }).click();
+    await expect(page.getByText('The checksum is already right, no need to update.')).toBeVisible();
+    // Disabling it can be regretted
+    await page.getByRole('button', { name: 'Disable checksum' }).click();
+    await expect(page.getByText('The checksum has been disabled in this ROM')).toBeVisible();
+    await page.getByRole('button', { name: 'Update checksum' }).click();
+    await expect(page.getByText('The checksum in this ROM is valid')).toBeVisible();
   });
 }
 

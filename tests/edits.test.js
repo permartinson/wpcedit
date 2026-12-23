@@ -278,22 +278,20 @@ describe('changing strings', () => {
     });
 
     it('lets the checksum view choose what saving does, without changing the working copy', () => {
-      const version = store.versionByte === '42' ? 43 : 42;
-      expect(store.updateChecksum(version)).toBe(1);
-      expect(store.checksumChoice).toEqual({ action: 'update', version });
-      expect(store.romIsAltered).toBe(true);
+      expect(store.editGame({ name: 'MY GAME' }).error).toBe(false);
+      const working = saved(store, 'leave');
+      expect(store.updateChecksum()).toBe(1);
+      expect(store.checksumChoice).toEqual({ action: 'update' });
       // The view shows the checksum the saved ROM will get
-      expect(store.versionByte).toBe(String(version));
       expect(store.checksumIsValid).toBe(true);
       expect(store.suggestedChecksumAction()).toBe('update');
-      expect(saved(store, 'leave')).toEqual(data);
-      const rom = WPCEdit.load(saved(store, 'update'));
-      expect((rom.checksum.stored & 0xff).toString(16)).toBe(String(version));
+      expect(saved(store, 'leave')).toEqual(working);
+      expect(WPCEdit.load(saved(store, 'update')).checksum.isValid).toBe(true);
 
       const alreadyDisabled = WPCEdit.load(data).checksum.delta === 0x00ff;
       expect(store.disableChecksum()).toBe(alreadyDisabled ? 0 : 1);
       expect(store.suggestedChecksumAction()).toBe('disable');
-      expect(saved(store, 'leave')).toEqual(data);
+      expect(saved(store, 'leave')).toEqual(working);
       store.revertAll();
       expect(store.checksumChoice).toBeNull();
       expect(store.romIsAltered).toBe(false);
@@ -309,7 +307,7 @@ describe('changing strings', () => {
     const secondKey = store.stringKey(entries[1]);
     store.editString(firstKey, 'OK');
     const added = store.addString(secondKey, entries[1].text + ' AND MORE');
-    store.updateChecksum(Number(store.versionByte) === 42 ? 43 : 42);
+    store.updateChecksum();
     const before = saved(store, 'leave');
     const changes = JSON.parse(JSON.stringify(store.changes));
     await new Promise((resolve) => setTimeout(resolve, 20)); // let the store save

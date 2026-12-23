@@ -47,19 +47,20 @@ describe('with ROM files', () => {
       expect(result.error).toBeFalsy();
     });
 
-    it('does nothing when the checksum is updated with the same version', () => {
+    it('does nothing when the checksum is right', () => {
       const checksum = store.storedChecksum;
-      // The version input in the app shows the version byte as a number
-      expect(store.updateChecksum(Number(store.versionByte))).toBe(0);
+      expect(store.updateChecksum()).toBe(0);
       expect(store.storedChecksum).toBe(checksum);
       expect(store.romIsAltered).toBe(false);
     });
 
-    it('updates the checksum to a new version', () => {
+    it('updates the checksum of a changed ROM, and keeps its last byte', () => {
+      const lastByte = store.storedChecksum.slice(2);
+      expect(store.editGame({ name: 'MY GAME' }).error).toBe(false);
+      expect(store.checksumIsValid).toBe(false);
       const images = someImages(store);
-      const newVersion = store.versionByte === '42' ? 43 : 42;
-      expect(store.updateChecksum(newVersion)).toBe(1);
-      expect(store.versionByte).toBe(String(newVersion));
+      expect(store.updateChecksum()).toBe(1);
+      expect(store.storedChecksum.slice(2)).toBe(lastByte);
       expect(store.checksumIsValid).toBe(true);
       expect(store.storedChecksum).toBe(store.calculatedChecksum);
       expect(store.romIsAltered).toBe(true);
@@ -74,6 +75,16 @@ describe('with ROM files', () => {
       expect(store.fixupBytes).toBe('00FF');
       expect(store.romIsAltered).toBe(!alreadyDisabled);
       expect(someImages(store)).toEqual(images);
+    });
+
+    it('keeps the checksum it has when disabling is regretted', () => {
+      const checksum = store.storedChecksum;
+      store.disableChecksum();
+      expect(store.updateChecksum()).toBe(0);
+      expect(store.checksumChoice).toBeNull();
+      expect(store.fixupBytes).not.toBe('00FF');
+      expect(store.storedChecksum).toBe(checksum);
+      expect(store.romIsAltered).toBe(false);
     });
   });
 

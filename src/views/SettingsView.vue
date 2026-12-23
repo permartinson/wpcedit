@@ -93,7 +93,6 @@
             paginationOptions.push({value:i,label:paginationLabels[i],selected:selected})
         }
         return {
-            inputVal: Number(this.versionByte),
             warningsFeedbackClass: 'hidden',
             warningsFeedbackMsg: '',
             image0: image0,

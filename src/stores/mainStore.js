@@ -257,18 +257,15 @@ function planTexts(texts, byKey = stringsByKey()) {
     return { changes, split };
 }
 
-// The version byte of a checksum in hex, the way rom.checksum.update()
-// reads its version (12 is 0x12), so that the version stays the same.
-const versionOf = (checksum) => (checksum.stored & 0xFF).toString(16);
-
-// A copy of the working ROM with a checksum action done: 'update' (with a
-// version), 'disable' or 'leave'. The working copy itself is never changed
-// by the checksum, so that the library still knows what has changed.
-function withChecksum(action, version) {
+// A copy of the working ROM with a checksum action done: 'update',
+// 'disable' or 'leave'. The checksum keeps its last byte, which follows the
+// version of the game. The working copy itself is never changed by the
+// checksum, so that the library still knows what has changed.
+function withChecksum(action) {
     const copy = WPCEdit.load(rom.toBytes());
     let status = 0;
     if (action === 'update') {
-        status = copy.checksum.update(version ?? versionOf(rom.checksum));
+        status = copy.checksum.update();
     } else if (action === 'disable') {
         status = copy.checksum.disable();
     }
@@ -692,7 +689,6 @@ export const useMainStore = defineStore('mainStore', {
             spriteTableMap: null,
             calculatedChecksum: '',
             storedChecksum: '',
-            versionByte: '',
             fixupBytes: '',
             checksumIsValid: false,
             // The name, number, version and highscores (readGame() in
@@ -704,9 +700,8 @@ export const useMainStore = defineStore('mainStore', {
             // The string changes, in order (see applyChange above). Saved
             // in IndexedDB with the original ROM.
             changes: [],
-            // What the checksum view has asked for: null, { action: 'update',
-            // version } or { action: 'disable' }. Done on a copy when the
-            // ROM is saved.
+            // What the checksum view has asked for: null, { action: 'update' }
+            // or { action: 'disable' }. Done on a copy when the ROM is saved.
             checksumChoice: null,
             // Counts up every time the working copy changes, so that views
             // can read the strings again.
@@ -806,15 +801,13 @@ export const useMainStore = defineStore('mainStore', {
         // checksum choice has changed, and saves the changes in the cache.
         afterChange() {
             const { copy } = this.checksumChoice
-                ? withChecksum(this.checksumChoice.action, this.checksumChoice.version)
+                ? withChecksum(this.checksumChoice.action)
                 : { copy: rom };
             // The checksum view shows the checksum the saved ROM will have
             this.storedChecksum = checksumText(copy.checksum.stored);
             this.calculatedChecksum = checksumText(copy.checksum.calculated);
             this.fixupBytes = checksumText(copy.checksum.delta);
-            this.versionByte = pad((copy.checksum.stored & 0xFF).toString(16),2);
             this.checksumIsValid = copy.checksum.isValid;
-            // Older games show the version of the checksum
             this.game = readGame(copy);
             this.romIsAltered = this.changes.length > 0 || this.checksumChoice !== null;
             this.romRevision++;
@@ -946,16 +939,7 @@ export const useMainStore = defineStore('mainStore', {
         // change: { name, version, highScores }, with only what has changed.
         // Returns { error, msg }.
         editGame(edits) {
-            const checksumChoice = this.checksumChoice;
-            if (edits.version !== undefined && checksumChoice?.action === 'update') {
-                // The new version replaces the one from the checksum view
-                this.checksumChoice = null;
-            }
-            const result = this.change({ type: 'game', ...edits });
-            if (result.error) {
-                this.checksumChoice = checksumChoice;
-            }
-            return result;
+            return this.change({ type: 'game', ...edits });
         },
         // Takes back the last change: the ROM goes back to how it was
         // loaded, and the other changes are made again.
@@ -1073,7 +1057,6 @@ export const useMainStore = defineStore('mainStore', {
             this.spriteTableMap = null;
             this.calculatedChecksum = 0;
             this.storedChecksum = 0;
-            this.versionByte = 0;
             this.fixupBytes = 0;
             this.checksumIsValid = false;
             this.game = null;
@@ -1107,14 +1090,15 @@ export const useMainStore = defineStore('mainStore', {
         mergePlanes(below,image) {
             return WPCEdit.mergePlanes(below,image);
         },
-        // The checksum view: chooses to update the checksum to a version when
-        // the ROM is saved. Returns 1 if the checksum will change, 0 if it is
-        // already right and -1 if no checksum was found. The working copy is
-        // not changed; the save dialog suggests this choice.
-        updateChecksum(version) {
-            const { status } = withChecksum('update', version);
-            if(status == 1) {
-                this.checksumChoice = { action: 'update', version };
+        // The checksum view: chooses to update the checksum when the ROM is
+        // saved. Returns 1 if the checksum will change, 0 if it is already
+        // right and -1 if no checksum was found. The working copy is not
+        // changed; the save dialog suggests this choice. If the checksum is
+        // already right, there is no choice, also if it was to be disabled.
+        updateChecksum() {
+            const { status } = withChecksum('update');
+            if(status >= 0) {
+                this.checksumChoice = status == 1 ? { action: 'update' } : null;
                 this.afterChange();
             }
             return status;
@@ -1143,8 +1127,7 @@ export const useMainStore = defineStore('mainStore', {
             if (!rom) {
                 return null;
             }
-            const version = action === 'update' && this.checksumChoice?.action === 'update' ? this.checksumChoice.version : undefined;
-            const { copy } = withChecksum(action, version);
+            const { copy } = withChecksum(action);
             return {
                 stored: checksumText(copy.checksum.stored),
                 calculated: checksumText(copy.checksum.calculated),
@@ -1576,8 +1559,7 @@ export const useMainStore = defineStore('mainStore', {
             if (!rom) {
                 return;
             }
-            const version = action === 'update' && this.checksumChoice?.action === 'update' ? this.checksumChoice.version : undefined;
-            const { copy } = withChecksum(action, version);
+            const { copy } = withChecksum(action);
             const nameWithoutExtension = this.fileName.replace(/\.[^/.]+$/, "");
             const extension = "rom";
             const date = new Date();

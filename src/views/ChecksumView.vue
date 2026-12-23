@@ -22,21 +22,11 @@
                             <p class="label-sm">Calculated checksum</p>
                             <p class="label-md">{{ calculatedChecksum }}</p>
                         </div>
-                        <div class="info-col">
-                            <p class="label-sm">Version byte</p>
-                            <p class="label-md">{{ versionByte }}</p>
-                        </div>
                     </div>
                 </div>
                 <p class="headline">Calculate and update checksum</p>
-                <p class="body-sm">Use this tool to calculate and set new valid checksum and fixup bytes of a modified WPC ROM. The checksum is caluculated from a sum of all the bytes in the ROM and consists of two bytes, of which the last byte is a version number. The fixup bytes can be any value that makes the checksum match.</p>
-                <p v-if="game?.versionStyle == 'decimal'" class="body-sm">This game doesn't show the version byte. It shows version {{ game.version }}, which you change under Metadata below.</p>
-                <p v-else-if="game?.versionStyle == 'number'" class="body-sm">This game shows the version byte as its version, after letters such as L.</p>
-                <p class="headline">{{ versionLabel }}:</p>
-                <div class="checksum-form">
-                    <NumeralInput size="large" :label="versionLabel" :value="Number(this.versionByte)" :maxlength="2" :min="1" :max="99" class="version-input" ref="version" @change="updateInput"></NumeralInput>
-                    <StandardButton size="large" type="primary" @click="updateChecksum(value)">Update checksum</StandardButton>
-                </div>
+                <p class="body-sm">Use this tool to calculate and set new valid checksum and fixup bytes of a modified WPC ROM. The checksum is calculated from a sum of all the bytes in the ROM and consists of two bytes. The last byte follows the version of the game, which you change under Metadata below. The fixup bytes can be any value that makes the checksum match.</p>
+                <StandardButton size="large" type="primary" @click="updateChecksum()">Update checksum</StandardButton>
                 <p class="label-md text-accent feedback-msg" role="status" :class="checksumFeedbackClass" ref="checksumFeedback">{{ checksumFeedbackMsg }}</p>
                 <hr/>
                 <p class="headline">Disable checksum</p>
@@ -68,7 +58,6 @@
 
 <script>
     import StandardButton from '../components/ui/buttons/StandardButton.vue'
-    import NumeralInput from '../components/ui/inputs/NumeralInput.vue'
     import ChangeControls from '../components/ui/edits/ChangeControls.vue'
     import EditMetadataDialog from '../components/ui/modals/EditMetadataDialog.vue'
     import LargeIcon from '../components/icons/LargeIcon.vue'
@@ -82,7 +71,6 @@
       name: 'ChecksumView',
       components: {
         StandardButton,
-        NumeralInput,
         ChangeControls,
         EditMetadataDialog,
         LargeIcon
@@ -91,7 +79,6 @@
       },
       data() {
           return {
-            inputVal: Number(this.versionByte),
             checksumFeedbackClass: 'hidden',
             disableFeedbackClass: 'hidden',
             checksumFeedbackMsg: '',
@@ -102,9 +89,9 @@
           }
       },
       setup() {
-        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice, game } = storeToRefs(MainStore);
+        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, checksumIsValid, checksumChoice, game } = storeToRefs(MainStore);
         return {
-            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice, game
+            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, checksumIsValid, checksumChoice, game
         }
       },
       computed: {
@@ -114,15 +101,6 @@
             { name: 'Number', value: this.game.number },
             { name: 'Version', value: this.game.version }
           ];
-        },
-        versionLabel() {
-          return this.game?.versionStyle == 'decimal' ? 'Desired version byte' : 'Desired game version';
-        }
-      },
-      watch: {
-        // A new version under Metadata can change the version byte
-        versionByte(versionByte) {
-          this.inputVal = Number(versionByte);
         }
       },
       beforeRouteEnter() {
@@ -131,14 +109,14 @@
       },
       methods: {
         updateChecksum() {
-            const newVersion = this.inputVal;
             this.checksumFeedbackClass = 'hidden';
+            this.disableFeedbackClass = 'hidden';
             setTimeout(() => { // we could do this instantly but the delay creates a sense of something processing
-                const result = MainStore.updateChecksum(newVersion);
+                const result = MainStore.updateChecksum();
                 if(result == 1) {
                     this.checksumFeedbackMsg = 'The checksum will be updated when you save the ROM.';
                 } else if (result == 0) {
-                    this.checksumFeedbackMsg = 'The version byte matches the current checksum, no need to update';
+                    this.checksumFeedbackMsg = 'The checksum is already right, no need to update.';
                 } else {
                     this.checksumFeedbackMsg = 'Was not able to figure out a new checksum :(';
                 }
@@ -146,6 +124,7 @@
             }, 500);
         },
         disableChecksum() {
+            this.checksumFeedbackClass = 'hidden';
             this.disableFeedbackClass = 'hidden';
             setTimeout(() => { // we could do this instantly but the delay creates a sense of something processing
                 if (MainStore.disableChecksum() == 1) {
@@ -155,9 +134,6 @@
                 }
                 this.disableFeedbackClass = 'show';
             }, 500);
-        },
-        updateInput(event) {
-            this.inputVal = event.target.value;
         }
       }
     }
@@ -179,14 +155,6 @@
 }
 .info-col {
     width: 50%;
-}
-.checksum-form {
-    display: flex;
-    flex-direction: row;
-}
-.version-input {
-    width: 18rem;
-    margin-right: var(--space-md);
 }
 .choice-msg {
     margin-top: var(--space-sm);
