@@ -29,7 +29,9 @@ export function openModal(container) {
   const returnTo = document.activeElement;
   openWindows++;
   document.getElementById('app')?.setAttribute('inert', '');
-  const first = container.querySelector('[data-autofocus]') ?? focusableIn(container)[0] ?? container;
+  // The header's close button asks for focus, and a field after it goes first
+  const wanted = [...container.querySelectorAll('[data-autofocus]')].pop();
+  const first = wanted ?? focusableIn(container)[0] ?? container;
   first.focus();
   return returnTo;
 }

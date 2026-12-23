@@ -2,7 +2,7 @@
     <div class="field">
         <label class="label-md field-label" :for="id">{{ label }}</label>
         <input :id="id" ref="input" class="text-field" :class="{ mono, invalid: problem }" type="text" autocomplete="off" spellcheck="false"
-            :inputmode="inputmode" :value="value" :aria-describedby="describedBy" :aria-invalid="problem ? 'true' : 'false'"
+            :inputmode="inputmode" :value="value" :aria-describedby="describedBy" :aria-invalid="problem ? 'true' : 'false'" :data-autofocus="focusFirst ? '' : null"
             @input="$emit('input', $event.target.value)" @keydown.enter.prevent="$emit('enter')">
         <p v-if="hint" :id="`${id}-hint`" class="label-sm hint">{{ hint }}</p>
         <p v-if="problem" :id="`${id}-problem`" class="label-sm problem">{{ problem }}</p>
@@ -22,7 +22,9 @@ export default {
         // What is wrong, or an empty text
         problem: String,
         inputmode: { type: String, default: 'text' },
-        mono: Boolean
+        mono: Boolean,
+        // Whether the field has focus when its window opens (see modalFocus.js)
+        focusFirst: Boolean
     },
     emits: ['input', 'enter'],
     computed: {

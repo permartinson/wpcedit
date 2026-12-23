@@ -9,10 +9,10 @@
         </ModalHeader>
         <div class="modal-body" v-if="show">
             <p class="body-sm help">This is what the game shows in its service menu. The name in images and other texts doesn't change.</p>
-            <LabelledField v-if="game.name !== null" ref="name" id="edit-metadata-name" label="Name" mono :value="name"
+            <LabelledField v-if="game.name !== null" ref="name" id="edit-metadata-name" label="Name" mono focusFirst :value="name"
                 :hint="`${name.length} / 16 characters. All except #, % and \\ can be used.`" :problem="tried ? problems.name : ''"
                 @input="name = $event" @enter="save"></LabelledField>
-            <LabelledField v-if="game.version !== null" ref="version" id="edit-metadata-version" class="version" label="Version" mono :value="version"
+            <LabelledField v-if="game.version !== null" ref="version" id="edit-metadata-version" class="version" label="Version" mono :focusFirst="game.name === null" :value="version"
                 inputmode="decimal" :hint="versionHint" :problem="tried ? problems.version : ''"
                 @input="version = $event" @enter="save"></LabelledField>
             <p class="body-sm error" role="alert">{{ error }}</p>
@@ -94,8 +94,6 @@ export default {
                 this.version = this.game.version ?? '';
                 this.tried = false;
                 this.error = '';
-                // After the window has put focus on its first button
-                setTimeout(() => (this.$refs.name ?? this.$refs.version)?.focus(), 0);
             }
         }
     },

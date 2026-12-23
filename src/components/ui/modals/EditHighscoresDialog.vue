@@ -12,7 +12,7 @@
             <p v-if="game.scoresInSomeCountries.length > 0" class="body-sm help">In some countries this game starts with other scores. The scores you save here are used in every country.</p>
             <fieldset v-for="(row, index) in rows" :key="index" class="place">
                 <legend class="label-md">{{ placeNames[index] }}</legend>
-                <LabelledField ref="initials" :id="`edit-initials-${index}`" class="initials" label="Initials" mono :value="row.initials"
+                <LabelledField ref="initials" :id="`edit-initials-${index}`" class="initials" label="Initials" mono :focusFirst="index === 0" :value="row.initials"
                     :problem="tried ? problems[index].initials : ''" @input="row.initials = $event.toUpperCase()" @enter="save"></LabelledField>
                 <LabelledField ref="score" :id="`edit-score-${index}`" class="score" label="Score" mono inputmode="numeric" :value="row.score"
                     :hint="`Highest: ${formatScore(game.highScores[index].maxScore)}`"
@@ -86,8 +86,6 @@ export default {
                 this.rows = this.game.highScores.map(({ initials, score }) => ({ initials, score: formatScore(score) }));
                 this.tried = false;
                 this.error = '';
-                // After the window has put focus on its first button
-                setTimeout(() => this.$refs.initials?.[0].focus(), 0);
             }
         }
     },
