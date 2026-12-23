@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-23
+
+### Changed
+- The first of the highscores is called "Grand Champion", as in the games.
+- The version of a game is changed only under Metadata, and "Update checksum" is just a button. The checksum keeps following the version.
+
+### Removed
+- The version byte in the view "Checksum and metadata". It is still the last byte of the checksum shown there.
+
+### Fixed
+- "Update checksum" after "Disable checksum" gives the valid checksum back also when nothing else has changed.
+- The windows for the highscores, name and version put focus in their first field at once, so that text typed right after opening can't end up in the wrong field.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
@@ -146,7 +159,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/permartinson/wpcedit/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/permartinson/wpcedit/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/permartinson/wpcedit/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/permartinson/wpcedit/compare/v0.5.1...v0.5.2
