@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated the WPCEdit.js library from 1.5.0 to 1.6.0, which reads and changes the name, version and high scores. The export snapshots and the screen snapshots are unchanged.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added
