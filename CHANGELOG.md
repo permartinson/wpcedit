@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 ### Added
 - A Highscores view with the champion and highscores 1-4 that the game starts with, which can be changed. If the game starts with other scores in some countries, they are listed. New highscores are used in every country, and show in the game after a factory reset.
 - The name, number and version that the game shows in its service menu are under Checksum and metadata, where the name and version can be changed.
@@ -144,7 +146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/permartinson/wpcedit/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/permartinson/wpcedit/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/permartinson/wpcedit/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/permartinson/wpcedit/compare/v0.5.0...v0.5.1
