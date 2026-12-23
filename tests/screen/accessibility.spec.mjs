@@ -49,7 +49,11 @@ const knownViolations = {
   'import Aseprite dialog': [],
   'full frame list, only changed': [],
   'full frame window, changed image': [],
-  'checksum tool': [],
+  'highscores': [],
+  'edit highscores dialog': [],
+  'checksum and metadata': [],
+  'checksum and metadata, changed': [],
+  'edit name and version dialog': [],
   'settings': [],
   'save dialog': [],
   'save dialog, checksum off': [],
@@ -214,7 +218,36 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  test('settings, checksum tool and unload warning', async ({ page }) => {
+  test('highscores, metadata and their dialogs', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Highscores');
+    await expect(page.locator('.score-table')).toBeVisible();
+    await check(page, 'highscores');
+    // Each window is checked with a problem shown by a field
+    await page.getByRole('button', { name: 'Edit highscores' }).click();
+    const scoresDialog = page.getByRole('dialog', { name: 'Edit highscores' });
+    await scoresDialog.getByRole('group', { name: 'Champion' }).getByRole('textbox', { name: 'Initials' }).fill('A');
+    await scoresDialog.getByRole('group', { name: 'Highscore 4' }).getByRole('textbox', { name: 'Score' }).fill('A');
+    await scoresDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(scoresDialog.getByText('Write the whole score in digits.')).toBeVisible();
+    await check(page, 'edit highscores dialog');
+    await page.keyboard.press('Escape');
+    await backToHome(page);
+
+    await openFromHome(page, 'Checksum and metadata');
+    await page.getByRole('button', { name: 'Edit name and version' }).click();
+    const nameDialog = page.getByRole('dialog', { name: 'Edit name and version' });
+    await nameDialog.getByRole('textbox', { name: 'Name' }).fill('50% OFF');
+    await nameDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(nameDialog.getByText('The game can\'t show %')).toBeVisible();
+    await check(page, 'edit name and version dialog');
+    await nameDialog.getByRole('textbox', { name: 'Name' }).fill('MY GAME');
+    await nameDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(nameDialog).toBeHidden();
+    await check(page, 'checksum and metadata, changed');
+  });
+
+  test('settings, checksum and unload warning', async ({ page }) => {
     await loadRom(page);
     await openFromHome(page, 'Settings');
     await check(page, 'settings');
@@ -222,8 +255,8 @@ test.describe('every view passes axe, apart from the known problems', () => {
 
     // Disabling the checksum changes the ROM, so that it can be saved and
     // unloading it warns
-    await openFromHome(page, 'Checksum tool');
-    await check(page, 'checksum tool');
+    await openFromHome(page, 'Checksum and metadata');
+    await check(page, 'checksum and metadata');
     await page.getByRole('button', { name: 'Disable checksum' }).click();
     await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
     await page.locator('.bar-container').getByRole('button', { name: 'Save ROM' }).click();

@@ -29,10 +29,12 @@
                     </div>
                 </div>
                 <p class="headline">Calculate and update checksum</p>
-                <p class="body-sm">Use this tool to calculate and set new valid checksum and fixup bytes of a modified WPC ROM. The checksum is caluculated from a sum of all the bytes in the ROM and consists of two bytes, of which the last byte represents the game version. The fixup bytes can be any value that makes the checksum match.</p>
-                <p class="headline">Desired game version:</p>
+                <p class="body-sm">Use this tool to calculate and set new valid checksum and fixup bytes of a modified WPC ROM. The checksum is caluculated from a sum of all the bytes in the ROM and consists of two bytes, of which the last byte is a version number. The fixup bytes can be any value that makes the checksum match.</p>
+                <p v-if="game?.versionStyle == 'decimal'" class="body-sm">This game doesn't show the version byte. It shows version {{ game.version }}, which you change under Metadata below.</p>
+                <p v-else-if="game?.versionStyle == 'number'" class="body-sm">This game shows the version byte as its version, after letters such as L.</p>
+                <p class="headline">{{ versionLabel }}:</p>
                 <div class="checksum-form">
-                    <NumeralInput size="large" label="Desired game version" :value="Number(this.versionByte)" :maxlength="2" :min="1" :max="99" class="version-input" ref="version" @change="updateInput"></NumeralInput>
+                    <NumeralInput size="large" :label="versionLabel" :value="Number(this.versionByte)" :maxlength="2" :min="1" :max="99" class="version-input" ref="version" @change="updateInput"></NumeralInput>
                     <StandardButton size="large" type="primary" @click="updateChecksum(value)">Update checksum</StandardButton>
                 </div>
                 <p class="label-md text-accent feedback-msg" role="status" :class="checksumFeedbackClass" ref="checksumFeedback">{{ checksumFeedbackMsg }}</p>
@@ -41,6 +43,24 @@
                 <p class="body-sm">The checksum may be temporarily disabled while debugging ROM. This is done by setting the fixup bytes to 0xFF00. This will also remove other startup tests. Once the modified ROM is ready, you should always insert a correct checksum using the tool above so that the game will alert you about any errors.</p>
                 <StandardButton size="large" type="primary" @click="disableChecksum()">Disable checksum</StandardButton>
                 <p class="label-md text-accent feedback-msg" role="status" :class="disableFeedbackClass" ref="disableFeedback">{{ disableFeedbackMsg }}</p>
+                <section v-if="game" class="metadata" aria-labelledby="metadata-heading">
+                    <hr/>
+                    <h2 id="metadata-heading" class="headline">Metadata</h2>
+                    <p class="body-sm">The name, number and version that the game shows in its service menu.</p>
+                    <dl class="metadata-list">
+                        <div v-for="item in metadata" :key="item.name">
+                            <dt class="label-sm">{{ item.name }}</dt>
+                            <dd class="label-md">{{ item.value ?? 'Not found in this ROM' }}</dd>
+                        </div>
+                    </dl>
+                    <p v-if="game.versionStyle == 'number'" class="body-sm">The game shows letters before the version, such as L-{{ game.version }}.</p>
+                    <template v-if="game.name !== null || game.version !== null">
+                        <StandardButton size="small" @click="editing = true">Edit name and version</StandardButton>
+                        <ChangeControls @done="metadataMsg = $event"></ChangeControls>
+                        <p class="label-md metadata-msg" role="status">{{ metadataMsg }}</p>
+                        <EditMetadataDialog :show="editing" :game="game" @close="editing = false" @saved="metadataMsg = 'The name and version are changed.'"></EditMetadataDialog>
+                    </template>
+                </section>
             </div>
         </div>
     </div>
@@ -49,6 +69,8 @@
 <script>
     import StandardButton from '../components/ui/buttons/StandardButton.vue'
     import NumeralInput from '../components/ui/inputs/NumeralInput.vue'
+    import ChangeControls from '../components/ui/edits/ChangeControls.vue'
+    import EditMetadataDialog from '../components/ui/modals/EditMetadataDialog.vue'
     import LargeIcon from '../components/icons/LargeIcon.vue'
     import store from "../stores/store.js";
     import { useMainStore } from '../stores/mainStore.js';
@@ -61,6 +83,8 @@
       components: {
         StandardButton,
         NumeralInput,
+        ChangeControls,
+        EditMetadataDialog,
         LargeIcon
       },
       props: {
@@ -71,17 +95,38 @@
             checksumFeedbackClass: 'hidden',
             disableFeedbackClass: 'hidden',
             checksumFeedbackMsg: '',
-            disableFeedbackMsg: ''
+            disableFeedbackMsg: '',
+            // Whether the window for the name and version is open
+            editing: false,
+            metadataMsg: ''
           }
       },
       setup() {
-        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice } = storeToRefs(MainStore);
+        const { romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice, game } = storeToRefs(MainStore);
         return {
-            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice
+            romIsLoaded, romIsAltered, storedChecksum, calculatedChecksum, fixupBytes, versionByte, checksumIsValid, checksumChoice, game
+        }
+      },
+      computed: {
+        metadata() {
+          return [
+            { name: 'Name', value: this.game.name },
+            { name: 'Number', value: this.game.number },
+            { name: 'Version', value: this.game.version }
+          ];
+        },
+        versionLabel() {
+          return this.game?.versionStyle == 'decimal' ? 'Desired version byte' : 'Desired game version';
+        }
+      },
+      watch: {
+        // A new version under Metadata can change the version byte
+        versionByte(versionByte) {
+          this.inputVal = Number(versionByte);
         }
       },
       beforeRouteEnter() {
-        MainStore.setViewTitle("Checksum tool");
+        MainStore.setViewTitle("Checksum and metadata");
         MainStore.isAtHomeView = false;
       },
       methods: {
@@ -154,6 +199,22 @@
 .status-msg .icon {
     margin-right: var(--space-sm);
     background-color: var(--accent);
+}
+.metadata {
+    padding-bottom: var(--space-lg);
+}
+.metadata-list {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-md) var(--space-xl);
+    margin: 0 0 var(--space-md);
+}
+.metadata-list dd {
+    white-space: pre-wrap;
+}
+.metadata-msg {
+    min-height: var(--text-leading-sm);
 }
 .feedback-msg {
     margin-top: var(--space-sm);

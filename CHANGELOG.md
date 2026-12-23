@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Highscores view with the champion and highscores 1-4 that the game starts with, which can be changed. If the game starts with other scores in some countries, they are listed. New highscores are used in every country, and show in the game after a factory reset.
+- The name, number and version that the game shows in its service menu are under Checksum and metadata, where the name and version can be changed.
+- The windows for the highscores, name and version show the limits, and what is wrong is written by the field. The changes are in the same list as the others, so they can be undone, and they are kept until the ROM is unloaded.
+- The name of the game is shown at the top, above the file name.
+
 ### Changed
-- Updated the WPCEdit.js library from 1.5.0 to 1.6.0, which reads and changes the name, version and high scores. The export snapshots and the screen snapshots are unchanged.
+- The view "Checksum tool" is called "Checksum and metadata".
+- Updated the WPCEdit.js library from 1.5.0 to 1.6.0, which reads and changes the name, version and highscores. The export snapshots and the screen snapshots are unchanged.
+- The save dialog counts all changes, not only those to the strings.
+
+### Fixed
+- The checksum view said that the last byte of the checksum is the game version. Games with a version such as 1.0 show another one, and the view now says so.
 
 ## [0.6.0] - 2026-12-22
 

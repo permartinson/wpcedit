@@ -9,6 +9,8 @@ This is an updated version of Garrett Lee's original WPC Edit software, now buil
 
 The strings can be edited. A text that fits is written where it is; a longer text is written in free space in the same part of the ROM, which the WPCEdit.js library marks so that it is known again when the saved ROM is loaded. Every change can be undone, and the changes are kept in the browser until the ROM is unloaded. A changed text file can be imported again: the app first shows what the import will do, and the whole import is one change. When the ROM is saved, you choose whether the checksum is updated (suggested), disabled or left as it is.
 
+The Highscores view shows the highscores that the game starts with, and they can be changed. The game keeps its highscores in its own memory, so new ones show only after a factory reset, which also resets the game's settings. Under Checksum and metadata you can change the name and version that the game shows in its service menu.
+
 ## Development
 
 Requires Node.js 22.12 or later.

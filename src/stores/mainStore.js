@@ -6,6 +6,7 @@ import { set, get } from "./idb.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
+import { gameChangeSteps, readGame } from "../helpers/game.js";
 import { readAseprite, writeAseprite } from "../helpers/aseprite.js";
 import { OFF, TRANSPARENT, dmdSprite, maskPixels, planePixels, readDmdSprite, spriteMap } from "../helpers/dmdAseprite.js";
 
@@ -84,6 +85,14 @@ function applyChange(change) {
     }
     if (change.type === 'glyph') {
         applyGlyphChange(change);
+        return;
+    }
+    if (change.type === 'game') {
+        // The name, version and highscores (see helpers/game.js)
+        for (const step of gameChangeSteps(rom, change)) {
+            step();
+            stepsDone++;
+        }
         return;
     }
     const entry = findString(change.key);
@@ -686,6 +695,9 @@ export const useMainStore = defineStore('mainStore', {
             versionByte: '',
             fixupBytes: '',
             checksumIsValid: false,
+            // The name, number, version and highscores (readGame() in
+            // helpers/game.js), as the saved ROM will have them, or null
+            game: null,
             stringLanguages: 0,
             stringLanguage: 0,
             exportOption: 0,
@@ -802,6 +814,8 @@ export const useMainStore = defineStore('mainStore', {
             this.fixupBytes = checksumText(copy.checksum.delta);
             this.versionByte = pad((copy.checksum.stored & 0xFF).toString(16),2);
             this.checksumIsValid = copy.checksum.isValid;
+            // Older games show the version of the checksum
+            this.game = readGame(copy);
             this.romIsAltered = this.changes.length > 0 || this.checksumChoice !== null;
             this.romRevision++;
             set('romEdits', JSON.parse(JSON.stringify({ changes: this.changes, checksumChoice: this.checksumChoice })));
@@ -928,6 +942,21 @@ export const useMainStore = defineStore('mainStore', {
         moveString(key, to) {
             return this.change({ type: 'move', key, to });
         },
+        // Changes the name, version or highscores of the game, as one
+        // change: { name, version, highScores }, with only what has changed.
+        // Returns { error, msg }.
+        editGame(edits) {
+            const checksumChoice = this.checksumChoice;
+            if (edits.version !== undefined && checksumChoice?.action === 'update') {
+                // The new version replaces the one from the checksum view
+                this.checksumChoice = null;
+            }
+            const result = this.change({ type: 'game', ...edits });
+            if (result.error) {
+                this.checksumChoice = checksumChoice;
+            }
+            return result;
+        },
         // Takes back the last change: the ROM goes back to how it was
         // loaded, and the other changes are made again.
         undo() {
@@ -964,7 +993,7 @@ export const useMainStore = defineStore('mainStore', {
             }
             for (const change of flatChanges(this.changes)) {
                 if (change.key === undefined) {
-                    continue; // an image or a glyph
+                    continue; // an image, a glyph or the game
                 }
                 keys.add(change.key);
                 for (const other of change.also ?? []) {
@@ -1047,6 +1076,7 @@ export const useMainStore = defineStore('mainStore', {
             this.versionByte = 0;
             this.fixupBytes = 0;
             this.checksumIsValid = false;
+            this.game = null;
             this.maxFullFrameIndex = 0;
             this.stringLanguages = 0;
             this.stringLanguage = 0;

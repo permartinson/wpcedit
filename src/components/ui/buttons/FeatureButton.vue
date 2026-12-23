@@ -78,6 +78,9 @@ export default {
 .strings {
     background-image: var(--icon-strings);
 }
+.highscores {
+    background-image: var(--icon-highscores);
+}
 .settings {
     background-image: var(--icon-settings);
 }

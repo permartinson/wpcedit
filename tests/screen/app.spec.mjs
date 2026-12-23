@@ -203,7 +203,7 @@ for (const [id, description] of Object.entries(screenRoms)) {
     });
 
     await test.step('checksum', async () => {
-      await openFromHome(page, 'Checksum tool');
+      await openFromHome(page, 'Checksum and metadata');
       const stored = rom.checksum.stored.toString(16).padStart(4, '0').toUpperCase();
       await expect(page.getByText(stored, { exact: true }).first()).toBeVisible();
       await backToHome(page);

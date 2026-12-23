@@ -222,14 +222,54 @@ for (const [id, game] of Object.entries(games)) {
     await expect(editDialog).toBeHidden();
     expect(await focusedName(page)).toBe(editButton);
 
-    // 9. Change the ROM (disable the checksum), save it, then unload it
+    // 9. Highscores: a problem in the window
     await tabTo(page, 'Back', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await viewHasLoaded(page, 'Home');
-    await tabTo(page, 'Checksum tool');
+    await tabTo(page, 'Highscores');
     await page.keyboard.press('Enter');
-    await viewHasLoaded(page, 'Checksum tool');
-    await tabTo(page, 'Disable checksum');
+    await viewHasLoaded(page, 'Highscores');
+    await tabTo(page, 'Edit highscores');
+    await page.keyboard.press('Enter');
+    const scoresDialog = page.getByRole('dialog', { name: 'Edit highscores' });
+    const initials = scoresDialog.getByRole('textbox', { name: 'Initials' }).first();
+    await expect(initials).toBeFocused();
+    // A problem: the window stays open, with focus in the field that has it
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(initials).toBeFocused();
+    await expect(initials).toHaveAccessibleDescription(/^Write 3 characters/);
+    await page.keyboard.type('Z');
+    await focusStaysInWindow(page);
+    await page.keyboard.press('Escape');
+    await expect(scoresDialog).toBeHidden();
+    expect(await focusedName(page)).toBe('Edit highscores');
+
+    // 10. Change the ROM (disable the checksum), save it, then unload it
+    await tabTo(page, 'Back', { key: 'Shift+Tab' });
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Home');
+    await tabTo(page, 'Checksum and metadata');
+    await page.keyboard.press('Enter');
+    await viewHasLoaded(page, 'Checksum and metadata');
+    // Change the name in its window, with Enter to save, and undo it
+    await tabTo(page, 'Edit name and version');
+    await page.keyboard.press('Enter');
+    const nameDialog = page.getByRole('dialog', { name: 'Edit name and version' });
+    await expect(nameDialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+    await focusStaysInWindow(page);
+    await nameDialog.getByRole('textbox', { name: 'Name' }).focus();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('MY GAME');
+    await page.keyboard.press('Enter');
+    await expect(nameDialog).toBeHidden();
+    expect(await focusedName(page)).toBe('Edit name and version');
+    await expect(page.getByText('The name and version are changed.')).toBeVisible();
+    await tabTo(page, 'Undo');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('The last change is undone.')).toBeVisible();
+    await tabTo(page, 'Disable checksum', { key: 'Shift+Tab' });
     await page.keyboard.press('Enter');
     await expect(page.getByText('The checksum will be disabled when you save the ROM.')).toBeVisible();
 

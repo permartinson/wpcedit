@@ -8,7 +8,7 @@
             @close="$emit('close')">
         </ModalHeader>
         <div class="modal-body">
-            <p class="body-sm" v-if="changeCount > 0">{{ changeCount }} {{ changeCount == 1 ? 'change' : 'changes' }} to the strings will be saved.</p>
+            <p class="body-sm" v-if="changeCount > 0">{{ changeCount }} {{ changeCount == 1 ? 'change' : 'changes' }} will be saved.</p>
             <p class="body-sm">You run the saved ROM in your game at your own risk. Test it carefully in an emulator, such as PinMAME, before you put it in a machine.</p>
             <div class="checksum" v-if="!checksumOff">
                 <h3 class="label-md checksum-title">Checksum</h3>

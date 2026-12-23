@@ -3,6 +3,7 @@
         <StandardButton v-if="romIsAltered" @click="this.$emit('save');" size="small" type="primary">Save ROM</StandardButton>
         <StandardButton v-if="romIsLoaded" @click="this.$emit('unload');" size="small" class="unload">Unload ROM</StandardButton>
         <div class="filename">
+          <p class="label game-name" v-if="romIsLoaded && gameName" :title="gameName">{{ gameName }}</p>
           <p class="label" v-if="romIsLoaded" :title="fileName">{{ fileName }}</p>
         </div>
     </div>
@@ -18,6 +19,8 @@
     },
     props: {
       fileName: String,
+      // The name in the game's service menu, if it can be found
+      gameName: String,
       romIsLoaded: Boolean,
       romIsAltered: Boolean
     }
@@ -38,10 +41,12 @@
     position: relative;
     padding-left: var(--space-md);
     display: flex;
-    align-items: center;
-    width: 120px;
+    flex-direction: column;
+    justify-content: center;
+    width: 160px;
   }
   .label {
+    margin: 0;
     font-size: var(--text-sm);
     font-weight: 300;
     color: var(--grey10);
@@ -49,6 +54,10 @@
     overflow:hidden;
     white-space:nowrap;
 }
+  .game-name {
+    font-weight: 700;
+    margin-bottom: var(--space-xxs);
+  }
 @media screen and (max-width: 860px) {
     .save-section {
         flex-flow: column;

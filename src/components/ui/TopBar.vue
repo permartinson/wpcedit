@@ -3,7 +3,7 @@
     <div class="spacer back"><MinimalButton v-if="showBackButton" @click="goHome" size="large"><LargeIcon type="left"></LargeIcon>Back</MinimalButton></div>
     <div class="spacer title"><h1 class="bar-title" tabindex="-1" ref="heading">{{ title }}</h1></div>
     <div class="spacer save">
-      <SaveSection :romIsLoaded="romIsLoaded" :romIsAltered="romIsAltered" :fileName="fileName" @save="download" @unload="unload">
+      <SaveSection :romIsLoaded="romIsLoaded" :romIsAltered="romIsAltered" :fileName="fileName" :gameName="gameName" @save="download" @unload="unload">
       </SaveSection>
     </div>
       <SaveRomDialog :show="showSaveDialog" @close="showSaveDialog = false"></SaveRomDialog>
@@ -40,9 +40,14 @@ export default {
         showBackButton: Boolean
     },
     setup() {
-      const { romIsLoaded, romIsAltered, fileName, warnings } = storeToRefs(MainStore);
+      const { romIsLoaded, romIsAltered, fileName, warnings, game } = storeToRefs(MainStore);
       return {
-        romIsLoaded, romIsAltered, fileName, warnings
+        romIsLoaded, romIsAltered, fileName, warnings, game
+      }
+    },
+    computed: {
+      gameName() {
+        return this.game?.name?.trim();
       }
     },
     watch: {

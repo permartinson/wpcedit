@@ -5,7 +5,8 @@
         <FeatureButton icon="fullframe" to="/wpcedit/fullframe">Full frame graphics</FeatureButton>
         <FeatureButton icon="sprites" to="/wpcedit/sprites">Sprites and fonts</FeatureButton>
         <FeatureButton icon="strings" to="/wpcedit/strings">Strings</FeatureButton>
-        <FeatureButton icon="checksum" to="/wpcedit/checksum">Checksum tool</FeatureButton>
+        <FeatureButton icon="highscores" to="/wpcedit/highscores">Highscores</FeatureButton>
+        <FeatureButton icon="checksum" to="/wpcedit/checksum">Checksum and metadata</FeatureButton>
         <FeatureButton icon="settings" to="/wpcedit/settings">Settings</FeatureButton>
     </div>
 
