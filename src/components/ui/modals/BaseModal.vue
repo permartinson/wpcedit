@@ -82,7 +82,9 @@ export default {
   inset: 0;
   background: rgba(0.3,0.3,0.3,0.75);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
+  overflow-y: auto;
 }
 
 .modal-container {
