@@ -33,6 +33,10 @@
             <hr/>
             <p class="headline">About WPC Edit</p>
             <p class="body-sm">WPC Edit was first developed and released in 2004 by Garrett Lee as a Windows app. In 2023, Per Martinson took on the challange to transition the code base to Javascript and turn it into a web app. All the code is open source, and published at <a target="_blank" href="https://github.com/permartinson/wpcedit">https://github.com/permartinson/wpcedit</a>. Please help out by submitting any bugs you might find.</p>
+            <p class="body-sm">WPC Edit is an independent project. It is not affiliated with, endorsed by or sponsored by the copyright or trademark holders of the games. Names of games and companies are only used to describe what the software works with, and trademarks belong to their respective owners.</p>
+            <p class="body-sm">ROM images are not included. You need to have the right to use the ROM image that you load, and it is up to you to determine if you can use this software without violating any agreement or law.</p>
+            <p class="body-sm">The contents of a ROM image are copyrighted. Do not distribute ROM images, modified or not, and do not publish or sell exported images, texts, sounds or code without permission from the copyright holder. The license of this software covers only its own code.</p>
+            <p class="body-sm">You use modified ROM images at your own risk. They can damage a pinball machine.</p>
             </div>
         </div>
     </div>

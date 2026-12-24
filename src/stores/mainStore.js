@@ -708,10 +708,11 @@ export const useMainStore = defineStore('mainStore', {
             // can read the strings again.
             romRevision: 0,
             warnings: useStorage('warnings',  {
-                load: 0,
                 unload: 0,
                 save: 0
             }),
+            // The version of the disclaimer that the user has agreed to
+            agreedDisclaimer: useStorage('agreedDisclaimer', 0),
             settings: useStorage('settings', {
                 displayStyle: 0,
                 optionalInbetweening: false,
@@ -1416,7 +1417,7 @@ export const useMainStore = defineStore('mainStore', {
             return { error: false, msg: '' };
         },
         resetWarnings() {
-            this.warnings.load = 0;
+            this.agreedDisclaimer = 0;
             this.warnings.unload = 0;
             this.warnings.save = 0;
         },

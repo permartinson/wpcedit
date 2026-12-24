@@ -13,6 +13,14 @@ The Highscores view shows the highscores that the game starts with, and they can
 
 The Game adjustments view lists the adjustments in the game's service menu: the feature adjustments, which are the game's own, and the standard ones that all games have. It shows their factory values and which values they can have, and has a search. They can't be changed. Some default values depend on the country that the machine is set up for, and are marked.
 
+## Disclaimer
+
+WPC Edit is an independent project. It is not affiliated with, endorsed by or sponsored by the copyright or trademark holders of the games. Names of games and companies are only used to describe what the software works with, and trademarks belong to their respective owners.
+
+- **ROM images are not included.** You need to have the right to use the ROM image that you load, and it is up to you to determine if you can use this software without violating any agreement or law.
+- **The contents of a ROM image are copyrighted.** Do not distribute ROM images, modified or not, and do not publish or sell exported images, texts, sounds or code without permission from the copyright holder. The license of this software covers only its own code.
+- **You use modified ROM images at your own risk.** They can damage a pinball machine.
+
 ## Development
 
 Requires Node.js 22.12 or later.

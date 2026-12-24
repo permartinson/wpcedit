@@ -124,6 +124,22 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'home with a ROM');
   });
 
+  test('the disclaimer is shown again when its text has changed', async ({ page }) => {
+    // What the browser has saved for someone who agreed to the first text
+    await page.addInitScript(() => localStorage.setItem('warnings', '{"load":1,"unload":0,"save":0}'));
+    await page.goto('./');
+    const agree = page.getByRole('button', { name: 'I understand and agree' });
+    await page.setInputFiles('input[type=file]', join(romFolder, romName));
+    await agree.click();
+    await expect(page.locator('.navigation')).toBeVisible();
+
+    // Once is enough for each text
+    await page.getByRole('button', { name: 'Unload ROM' }).click();
+    await page.setInputFiles('input[type=file]', join(romFolder, romName));
+    await expect(page.locator('.navigation')).toBeVisible();
+    await expect(agree).toBeHidden();
+  });
+
   test('error dialog', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();

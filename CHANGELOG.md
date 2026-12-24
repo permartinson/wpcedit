@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A disclaimer in the README, and in Settings under "About WPC Edit".
+
+### Changed
+- The text that you agree to when you load a ROM is clearer. It now says that you need to have the right to use the ROM, that no ROM images may be distributed, that texts, sounds and code are copyrighted as well as images, and that the project is independent of the copyright holders of the games. It is shown once more to everyone, also to those who agreed to the old text.
+
+### Fixed
+- Windows that are taller than the screen can be scrolled, and are not wider than the screen on a phone. The buttons of the disclaimer could end up outside the screen.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added

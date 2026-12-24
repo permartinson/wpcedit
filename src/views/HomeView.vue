@@ -31,6 +31,7 @@
     import DisclaimerModal from '../components/ui/modals/DisclaimerModal.vue';
     import AlertDialog from '../components/ui/modals/AlertDialog.vue';
     import StandardButton from '../components/ui/buttons/StandardButton.vue';
+    import { DISCLAIMER_VERSION } from "../disclaimer.js";
     import store from "../stores/store.js";
     import { useMainStore } from '../stores/mainStore.js';
     import { storeToRefs } from 'pinia';
@@ -57,10 +58,10 @@
           }
       },
       setup() {
-        const { romIsLoaded, warnings } = storeToRefs(MainStore);
+        const { romIsLoaded, agreedDisclaimer } = storeToRefs(MainStore);
         return {
           romIsLoaded,
-          warnings
+          agreedDisclaimer
         }
       },
       beforeRouteEnter() {
@@ -83,7 +84,7 @@
           if(this.tempFile != null) {
             this.loadRom(this.tempFile);
           }
-          this.warnings.load++;
+          this.agreedDisclaimer = DISCLAIMER_VERSION;
           this.showDisclaimer = false;
         },
         disagreeClicked() {
@@ -105,7 +106,7 @@
                 this.showError = true;
                 MainStore.unloadRom();
               } else {
-                if(this.warnings.load < 1) {
+                if(this.agreedDisclaimer !== DISCLAIMER_VERSION) {
                   // if a warning is triggered, the file is stored in a temp variable until we know it is OK to use it
                   this.tempFile = file;
                   this.showDisclaimer = true;
