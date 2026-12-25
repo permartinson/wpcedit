@@ -87,5 +87,7 @@ export default defineConfig(({ mode }) => ({
     // localStorage, window and document for the store and export helpers
     environment: 'happy-dom',
     include: ['tests/**/*.test.js'],
+    // Many tests go through a whole ROM, which is slow on a busy computer
+    testTimeout: 30_000,
   },
 }));

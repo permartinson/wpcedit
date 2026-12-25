@@ -69,6 +69,7 @@ test('the game is chosen when there are several', async ({ page }) => {
   await expect(page).toHaveTitle('Load ROM – WPC Edit');
 
   await chooseFiles(page, zip);
+  await expect(choices.first()).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(choices.last()).toBeFocused();
   await expect(choices.last()).toContainText(`version ${version}`);
