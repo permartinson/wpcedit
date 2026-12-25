@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
 ### Added
 - Sounds can be replaced with sound files of your own, in any format that the browser can read. Choose "Replace" for a sound, or "Import sounds" for several files that are named as the sounds, such as the ones that the app exports. A new sound takes the same place in the ROM as the old one, with the best quality that fits.
 - Before a sound is replaced you can listen to the old sound, your file and the result, and adjust the volume, the treble limit, and which parts of the sound and which frequencies get the best quality.
