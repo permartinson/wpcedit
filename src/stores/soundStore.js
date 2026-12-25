@@ -9,8 +9,9 @@ import { fileNameOf } from '../helpers/romFiles.js';
 // store's state, so that Vue doesn't make the data reactive.
 let soundFiles = [];
 let sounds = null;
-// The changes to the sounds, in order. Each is a list of new sounds that were
-// imported together, as [{ index, bytes }].
+// The changes to the sounds and tracks, in order. Each is a list of what was
+// changed together: new sounds as { index, bytes }, and tracks as
+// { track, steps } with the number of the track.
 let changes = [];
 
 // How many sounds are read between the pauses that let the browser draw
@@ -38,9 +39,9 @@ export const useSoundStore = defineStore('soundStore', {
         message: '',
         // Counts up when other sound ROMs are loaded, so that views read them again
         revision: 0,
-        // How many changes there are to the sounds, for Undo
+        // How many changes there are to the sounds and tracks, for Undo
         changeCount: 0,
-        // Counts up when sounds have changed, so that views read them again
+        // Counts up when sounds or tracks have changed, so that views read them again
         soundRevision: 0,
     }),
     actions: {
@@ -125,6 +126,12 @@ export const useSoundStore = defineStore('soundStore', {
             this.replay([...changes, news.map(({ index, sound }) => ({ index, bytes: sound.bytes }))]);
             this.saveChanges();
         },
+        // Changes a track, as one change. Throws if the steps can't be used,
+        // or don't fit in the ROM.
+        editTrack(number, steps) {
+            this.replay([...changes, [{ track: number, steps }]]);
+            this.saveChanges();
+        },
         // Takes back the last change
         undo() {
             this.replay(changes.slice(0, -1));
@@ -142,7 +149,14 @@ export const useSoundStore = defineStore('soundStore', {
             }
             const make = (list) => {
                 sounds.sounds.revert();
-                list.flat().forEach(({ index, bytes }) => sounds.sounds.edit(index, storedSound(bytes)));
+                sounds.tracks.revert();
+                list.flat().forEach(({ index, bytes, track, steps }) => {
+                    if (steps) {
+                        sounds.tracks.edit(track, steps);
+                    } else {
+                        sounds.sounds.edit(index, storedSound(bytes));
+                    }
+                });
             };
             try {
                 make(wanted);
@@ -198,8 +212,17 @@ export const useSoundStore = defineStore('soundStore', {
         },
         // The whole track as a WAV file, or null if it plays nothing or has a
         // damaged sound. One with a part that repeats has loop points.
-        trackWavOf(number) {
-            return sounds?.tracks.mix(number)?.toWav() ?? null;
+        // With steps it is the track as it would be with them.
+        trackWavOf(number, steps) {
+            return sounds?.tracks.mix(number, steps)?.toWav() ?? null;
+        },
+        // What the track does, step by step (see rom.tracks.steps() in the library)
+        stepsOf(number) {
+            return sounds?.tracks.steps(number) ?? [];
+        },
+        // The track as it would be with the steps. Throws if they can't be used.
+        previewTrack(number, steps) {
+            return sounds?.tracks.get(number, steps) ?? null;
         },
         tracksText() {
             return sounds?.tracks.toText() ?? '';

@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { DCSExplorer } from 'dcsexplorer';
 import { WPCEdit } from 'wpcedit';
 import { readZip } from '../../src/helpers/zip.js';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
@@ -205,6 +206,64 @@ test.describe('sounds', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save sound ROMs' })).toHaveCount(0);
+  });
+
+  test('have tracks that are edited, listened to, undone and saved', async ({ page }) => {
+    await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', u2), upload('u3.rom', u3));
+    const dialog = page.getByRole('dialog', { name: 'Edit track 0000' });
+    const start = (name) => dialog.getByRole('textbox', { name: `Start of ${name}` });
+    const change = dialog.getByRole('button', { name: 'Change track' });
+    await page.getByRole('button', { name: 'Edit track 0000' }).click();
+    await expect(change).toBeDisabled();
+    await expect(dialog.locator('.time')).toHaveCount(4);
+
+    // Moves the rest too, unless the box is unchecked. A comma is fine.
+    await start('sound 100030, row 1').fill('0,2');
+    await start('sound 100030, row 1').press('Enter');
+    await expect(start('sound 100030, row 1')).toHaveValue('0.200');
+    await expect(start('sound 100010, row 3')).toHaveValue('0.584');
+    await start('sound 100030, row 1').press('ArrowUp');
+    await expect(start('sound 100030, row 1')).toHaveValue('0.207');
+    await dialog.getByText('Also move everything that comes after').click();
+    await start('sound 100030, row 1').fill('9');
+    await start('sound 100030, row 1').press('Enter');
+    await expect(start('sound 100030, row 1')).toHaveValue('0.591');
+    await expect(dialog.getByRole('status')).toHaveText("It can't be moved further than to 0.591 s.");
+    await expect(dialog).toContainText('Not heard: cut off by 100010, the next sound on channel 0.');
+    await start('sound 100030, row 1').fill('soon');
+    await start('sound 100030, row 1').press('Enter');
+    await expect(start('sound 100030, row 1')).toHaveValue('0.591');
+    await expect(dialog.getByRole('status')).toHaveText('"soon" isn\'t a time in seconds.');
+    await dialog.getByRole('button', { name: 'Start over' }).click();
+    await expect(start('sound 100030, row 1')).toHaveValue('0.000');
+
+    // Another sound, and more times
+    const sound = dialog.getByRole('combobox', { name: 'Sound in row 1' });
+    await sound.fill('123456');
+    await sound.press('Enter');
+    await expect(sound).toHaveValue('100030');
+    await sound.fill('100010');
+    await sound.press('Enter');
+    await expect(dialog).toContainText('Cut off after 0.38 s by 100010');
+    await dialog.getByRole('spinbutton', { name: 'Times for sound 100010, row 3' }).fill('3');
+    await dialog.getByRole('spinbutton', { name: 'Times for sound 100010, row 3' }).press('Enter');
+    await dialog.getByRole('button', { name: 'Play the changed track' }).click();
+    await expect(dialog.getByRole('button', { name: 'Stop the changed track' })).toBeVisible();
+    await change.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Track 0000 is changed.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Track 0000 changed' })).toBeVisible();
+
+    // It is still changed after a reload, and saved in the first sound ROM
+    await page.reload();
+    await openSounds(page);
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    const saved = await download(page, 'Save');
+    expect(saved.name).toBe('u2.rom');
+    expect(DCSExplorer.load([saved.bytes, u3]).tracks.steps(0)[0].sound).toBe(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('heading', { name: 'Track 0000', exact: true })).toBeVisible();
   });
 
   test('are replaced by the names of the files, and warn when they would be lost', async ({ page }) => {

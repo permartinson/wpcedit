@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Tracks can be edited. Choose "Edit" for a track to change when each sound starts, which sound it is, how many times it is played, and when the track ends. The rest of the track can move with a sound or stay where it is. Levels, and signals that the track sends to the game, follow the sound they belong to.
+- The whole track can be played before it is changed, and compared with how it is now. A note tells when a sound is cut off, and when the length of the track changes.
+- Edited tracks are undone, kept and saved together with the replaced sounds. The checksums stay correct.
+
+### Changed
+- Updated the DCSExplorer.js library from 0.4.0 to 0.5.0, which changes the tracks.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

@@ -39,7 +39,7 @@
                             <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
                         </div>
                         <p class="label-md status" role="status">{{ statusText }}</p>
-                        <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
+                        <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @edit="editTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
                         <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
                     </template>
                 </template>
@@ -47,6 +47,7 @@
         </div>
 
         <ImportSoundsDialog :request="importing" :sounds="sounds ?? []" @close="importing = null" @replaced="soundsReplaced"></ImportSoundsDialog>
+        <EditTrackDialog :track="editing" :sounds="sounds ?? []" @close="editing = null" @changed="trackChanged"></EditTrackDialog>
         <AlertDialog :show="isSaving" title="Save sound ROMs" @cancel="isSaving = false">
             <p class="body-sm">{{ savingText }}</p>
             <p class="body-sm">You run the saved ROMs in your game at your own risk. Test them carefully in an emulator, such as PinMAME, before you put them in a machine.</p>
@@ -56,7 +57,7 @@
             </div>
         </AlertDialog>
         <AlertDialog :show="isLeaving" title="Replace sound ROMs?" @cancel="isLeaving = false">
-            <p class="body-sm">You have changed the sounds. The changes are lost if you haven't saved them.</p>
+            <p class="body-sm">You have changed the sounds or tracks. The changes are lost if you haven't saved them.</p>
             <div class="alert-footer">
                 <StandardButton type="primary" @click="isLeaving = false" data-autofocus>Cancel</StandardButton>
                 <StandardButton @click="removeFiles">Replace sound ROMs</StandardButton>
@@ -85,6 +86,7 @@
     import LargeIcon from '../components/icons/LargeIcon.vue';
     import AlertDialog from '../components/ui/modals/AlertDialog.vue';
     import ChooseRomDialog from '../components/ui/modals/ChooseRomDialog.vue';
+    import EditTrackDialog from '../components/ui/modals/EditTrackDialog.vue';
     import ImportSoundsDialog from '../components/ui/modals/ImportSoundsDialog.vue';
     import SoundRomLoader from '../components/ui/sounds/SoundRomLoader.vue';
     import SoundTable from '../components/ui/sounds/SoundTable.vue';
@@ -118,6 +120,7 @@
         LargeIcon,
         AlertDialog,
         ChooseRomDialog,
+        EditTrackDialog,
         ImportSoundsDialog,
         SoundRomLoader,
         SoundTable,
@@ -142,6 +145,8 @@
           importTo: null,
           // { files, sound } while the import window is open, or null
           importing: null,
+          // The track that is edited, or null
+          editing: null,
           isSaving: false,
           // Asks before other sound ROMs are loaded, when there are changes
           isLeaving: false,
@@ -282,13 +287,21 @@
           this.importing = null;
           this.done = names.length === 1 ? `Sound ${names[0]} is replaced.` : `${names.length} sounds are replaced.`;
         },
+        editTrack(track) {
+          this.player.stop();
+          this.editing = track;
+        },
+        trackChanged({ name }) {
+          this.editing = null;
+          this.done = `Track ${name} is changed.`;
+        },
         undo() {
           SoundStore.undo();
           this.done = 'The last change is undone.';
         },
         revertAll() {
           SoundStore.revertAll();
-          this.done = 'All changes to the sounds are undone.';
+          this.done = 'All changes are undone.';
         },
         saveSoundRoms() {
           this.isSaving = false;

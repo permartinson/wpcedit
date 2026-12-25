@@ -3,9 +3,10 @@
         <li v-for="track in tracks" :key="track.number" class="track">
             <div class="track-header">
                 <SoundButton v-if="track.isPlayable" kind="track" :name="track.name" :isPlaying="playing === trackKey(track)" @toggle="$emit('toggleTrack', track)"></SoundButton>
-                <h3 class="label-md">Track <span class="mono">{{ track.name }}</span></h3>
+                <h3 class="label-md">Track <span class="mono">{{ track.name }}</span><span v-if="track.isEdited" class="changed"> changed</span></h3>
                 <p class="label-sm">{{ track.parts.length > 0 ? `${formatDuration(track.duration)}, channel ${track.channel}` : `Channel ${track.channel}` }}</p>
                 <div class="exports">
+                    <StandardButton v-if="hasSounds(track)" size="small" :aria-label="`Edit track ${track.name}`" @click="$emit('edit', track)">Edit</StandardButton>
                     <StandardButton v-if="track.isPlayable" size="small" :aria-label="`Export track ${track.name} as WAV`" @click="$emit('export', track)">WAV</StandardButton>
                     <StandardButton v-if="hasSounds(track)" size="small" :aria-label="`Export the parts of track ${track.name} as a zip file`" @click="$emit('exportParts', track)">Parts</StandardButton>
                 </div>
@@ -45,7 +46,7 @@ export default {
     // What is playing, see SoundsView.vue
     playing: [Number, String]
   },
-  emits: ['toggle', 'toggleTrack', 'export', 'exportParts'],
+  emits: ['toggle', 'toggleTrack', 'edit', 'export', 'exportParts'],
   methods: {
     formatDuration,
     trackKey,
@@ -109,6 +110,9 @@ export default {
 }
 .mono {
     font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.changed {
+    color: var(--accent);
 }
 .note {
     color: var(--grey8);

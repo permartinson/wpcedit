@@ -5,6 +5,7 @@ const FILE_SIZE = 0x80000;
 const CATALOG = 0x4000;
 const TRACK_LIST = 0x5000;
 const TRACKS = 0x5800;
+const FREE_START = 0x7f000;
 const SECOND_FILE = 0x100000;
 
 export const LONG_SOUND = SECOND_FILE + 0x10; // 100 frames
@@ -58,6 +59,8 @@ export function makeSoundRoms({ name = 'Made Up Game', version = 1, label = 'U3 
     u2.set(track, position);
     position += track.length;
   });
+  // Unused space, which a changed track needs
+  u2.fill(0xff, FREE_START);
   // The checksum of the first file is 0
   u2.set(checksum(u2).map((sum) => -sum & 0xff), FILE_SIZE - 2);
   return { u2, u3 };

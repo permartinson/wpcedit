@@ -117,6 +117,6 @@ export function lengthText(oldDuration, newDuration, isLooped) {
         return `The new sound is ${amount}. It repeats, so it may get out of step with other sounds.`;
     }
     return difference > 0
-        ? `The new sound is ${amount}. The tracks don't wait for it, so the end may be cut off.`
-        : `The new sound is ${amount}. The tracks don't change, so there may be silence after it.`;
+        ? `The new sound is ${amount}. The tracks don't wait for it, so the end may be cut off. The times can be changed with Edit in the list of tracks.`
+        : `The new sound is ${amount}. The tracks don't change, so there may be silence after it. The times can be changed with Edit in the list of tracks.`;
 }

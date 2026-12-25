@@ -384,6 +384,45 @@ test('sounds can be added, played and exported with the keyboard only', async ({
   await expect(page.locator('input[type=file]')).toBeFocused();
 });
 
+test('a track can be edited with the keyboard only', async ({ page }) => {
+  const romName = romFiles.find((name) => {
+    const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, name)))).game;
+    return soundRomList.find((game) => game.number === Number(number))?.sound === 'dcs';
+  });
+  test.skip(!romName, `no game with DCS sound found in ${romFolder}`);
+  const { u2, u3 } = makeSoundRoms();
+  const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', [file(romName, readFileSync(join(romFolder, romName))), file('u2.rom', u2), file('u3.rom', u3)]);
+  await tabTo(page, 'I understand and agree');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('Home – WPC Edit');
+  await tabTo(page, 'Sounds');
+  await page.keyboard.press('Enter');
+  await viewHasLoaded(page, 'Sounds');
+
+  await tabTo(page, 'Edit track 0000');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Edit track 0000' });
+  await expect(dialog).toBeVisible();
+  await tabTo(page, 'Start of sound 100010, row 3');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  // The field keeps focus, and so does the next one after a change with Tab
+  await expect.poll(() => focusedName(page)).toBe('Start of sound 100010, row 3');
+  await expect(dialog.getByRole('textbox', { name: 'Start of sound 100010, row 3' })).toHaveValue('0.399');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('0.5');
+  await page.keyboard.press('Tab');
+  await expect.poll(() => focusedName(page)).toBe('Play sound 100010, row 3');
+  await expect(dialog.getByRole('textbox', { name: 'Start of sound 100010, row 3' })).toHaveValue('0.499');
+  await tabTo(page, 'Change track');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+  await expect.poll(() => focusedName(page)).toBe('Edit track 0000');
+});
+
 test('sounds can be replaced, undone and saved with the keyboard only', async ({ page }) => {
   const romName = romFiles.find((name) => {
     const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, name)))).game;

@@ -71,6 +71,9 @@ const knownViolations = {
   'sounds, import dialog': [],
   'sounds, import dialog, file that can\'t be used': [],
   'sounds, list with a change': [],
+  'sounds, edit track dialog': [],
+  'sounds, edit track dialog with a change': [],
+  'sounds, list with a changed track': [],
   'sounds, save dialog': [],
   'sounds, lose changes dialog': [],
   'settings': [],
@@ -365,6 +368,16 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await page.getByRole('button', { name: /^Sounds \(/ }).click();
     await expect(page.getByText('1 change', { exact: true })).toBeVisible();
     await check(page, 'sounds, list with a change');
+    await page.getByRole('button', { name: /^Tracks \(/ }).click();
+    await page.getByRole('button', { name: 'Edit track 0000' }).click();
+    const track = page.getByRole('dialog', { name: 'Edit track 0000' });
+    await check(page, 'sounds, edit track dialog');
+    await track.getByRole('combobox', { name: 'Sound in row 1' }).fill('100010');
+    await track.getByRole('combobox', { name: 'Sound in row 1' }).press('Enter');
+    await expect(track).toContainText('Cut off after');
+    await check(page, 'sounds, edit track dialog with a change');
+    await track.getByRole('button', { name: 'Change track' }).click();
+    await check(page, 'sounds, list with a changed track');
     await page.getByRole('button', { name: 'Save sound ROMs' }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await check(page, 'sounds, save dialog');
