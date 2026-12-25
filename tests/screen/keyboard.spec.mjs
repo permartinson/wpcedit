@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { WPCEdit } from 'wpcedit';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
+import { makeWav } from '../makeWav.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
@@ -29,6 +30,7 @@ async function focusedName(page) {
     return (
       element.getAttribute('aria-label') ??
       (labelledBy && document.getElementById(labelledBy)?.textContent) ??
+      element.labels?.[0]?.textContent ??
       element.textContent
     ).trim().replace(/\s+/g, ' ');
   });
@@ -380,4 +382,67 @@ test('sounds can be added, played and exported with the keyboard only', async ({
   await tabTo(page, 'Replace sound ROMs', { key: 'Shift+Tab' });
   await page.keyboard.press('Enter');
   await expect(page.locator('input[type=file]')).toBeFocused();
+});
+
+test('sounds can be replaced, undone and saved with the keyboard only', async ({ page }) => {
+  const romName = romFiles.find((name) => {
+    const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, name)))).game;
+    return soundRomList.find((game) => game.number === Number(number))?.sound === 'dcs';
+  });
+  test.skip(!romName, `no game with DCS sound found in ${romFolder}`);
+  const { u2, u3 } = makeSoundRoms({ roomy: true });
+  // From the start, since a key press can be faster than Playwright's switch
+  // from the browser's own file window
+  const chooser = page.waitForEvent('filechooser', { timeout: 60000 });
+  const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', [file(romName, readFileSync(join(romFolder, romName))), file('u2.rom', u2), file('u3.rom', u3)]);
+  await tabTo(page, 'I understand and agree');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('Home – WPC Edit');
+  await tabTo(page, 'Sounds');
+  await page.keyboard.press('Enter');
+  await viewHasLoaded(page, 'Sounds');
+
+  await tabTo(page, 'Sounds (3)');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Replace sound 102000');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(file('tone.wav', makeWav({ seconds: 1 })));
+  const status = page.getByRole('dialog').getByRole('status');
+  await expect(status).toHaveText(/^The new sound takes/);
+  await tabTo(page, 'Play New sound in the ROM');
+  await tabTo(page, 'Volume');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveAttribute('aria-valuetext', '−0.5 dB');
+  await tabTo(page, 'Treble up to');
+  await tabTo(page, 'Parts of the sound');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Add a part');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Remove part 1', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
+  await expect.poll(() => focusedName(page)).toBe('Add a part');
+  await tabTo(page, 'Frequencies');
+  await page.keyboard.press('Enter');
+  await tabTo(page, '0 Hz to 488 Hz');
+  await page.keyboard.press('ArrowRight');
+  await tabTo(page, 'Automatic settings');
+  await expect(status).toHaveText(/^The new sound takes/);
+  await tabTo(page, 'Replace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Sounds \(/ }).focus();
+  await tabTo(page, 'Save sound ROMs');
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Save');
+  const saved = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  expect((await saved).suggestedFilename()).toBe('u3.rom');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save sound ROMs' }).focus();
+  await tabTo(page, 'Undo', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
 });

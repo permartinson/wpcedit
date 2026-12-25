@@ -8,7 +8,7 @@
     </div>
       <SaveRomDialog :show="showSaveDialog" @close="showSaveDialog = false"></SaveRomDialog>
       <AlertDialog :show="showAlert" title="Warning!" @cancel="cancel">
-        <p class="body-sm">You have made modifications to this ROM.</p>
+        <p class="body-sm">You have made modifications to {{ romIsAltered ? 'this ROM' : 'the sounds' }}.</p>
         <p class="body-sm">Make sure you save any changes you want to keep before unload, or they will be lost!</p>
         <CheckBox @change="checkboxClicked" :checked="false" label="Don't show this warning again" ref="alertCheck"></CheckBox>
         <div class="alert-footer">
@@ -30,8 +30,10 @@ import SaveRomDialog from './modals/SaveRomDialog.vue';
 import store from "../../stores/store.js";
 import { storeToRefs } from 'pinia';
 import { useMainStore } from '../../stores/mainStore.js'
+import { useSoundStore } from '../../stores/soundStore.js'
 
 const MainStore = useMainStore(store);
+const SoundStore = useSoundStore(store);
 
 export default {
     name: "TopBar",
@@ -41,8 +43,9 @@ export default {
     },
     setup() {
       const { romIsLoaded, romIsAltered, fileName, warnings, game } = storeToRefs(MainStore);
+      const { changeCount: soundChangeCount } = storeToRefs(SoundStore);
       return {
-        romIsLoaded, romIsAltered, fileName, warnings, game
+        romIsLoaded, romIsAltered, fileName, warnings, game, soundChangeCount
       }
     },
     computed: {
@@ -97,7 +100,7 @@ export default {
         }
       },
       unload() {
-        if(this.romIsAltered && this.warnings.unload < 1) {
+        if((this.romIsAltered || this.soundChangeCount > 0) && this.warnings.unload < 1) {
           this.showAlert = true;
         } else {
           this.continueUnload();

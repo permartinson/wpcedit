@@ -21,6 +21,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { changedImageFile } from './asepriteFile.mjs';
+import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
@@ -67,6 +68,11 @@ const knownViolations = {
   'sounds, tracks': [],
   'sounds, question dialog': [],
   'sounds, message dialog': [],
+  'sounds, import dialog': [],
+  'sounds, import dialog, file that can\'t be used': [],
+  'sounds, list with a change': [],
+  'sounds, save dialog': [],
+  'sounds, lose changes dialog': [],
   'settings': [],
   'settings, license': [],
   'save dialog': [],
@@ -330,6 +336,42 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await page.getByRole('button', { name: /^Sounds/ }).click();
     await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
     await check(page, 'sounds, list');
+  });
+
+  test('importing sounds', async ({ page }) => {
+    const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName)))).game;
+    const { sound } = soundRomList.find((game) => game.number === Number(number)) ?? {};
+    test.skip(sound !== 'dcs', 'needs a game with DCS sound');
+    const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    const { u2, u3 } = makeSoundRoms({ roomy: true });
+    await loadRom(page);
+    await openFromHome(page, 'Sounds');
+    await page.setInputFiles('input[type=file]', [file('u2.rom', u2), file('u3.rom', u3)]);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import sounds' }).click();
+    const wav = makeWav({ seconds: 1 });
+    await (await chooser).setFiles([file('102000.wav', wav), file('100010.wav', wav.subarray(0, 9)), file('other.wav', wav)]);
+    const dialog = page.getByRole('dialog', { name: 'Import sounds' });
+    await expect(dialog.getByRole('button', { name: 'Replace 1 sound' })).toBeEnabled();
+    await dialog.getByRole('button', { name: '102000' }).click();
+    await dialog.getByText('Parts of the sound').click();
+    await dialog.getByRole('button', { name: 'Add a part' }).click();
+    await dialog.getByText('Frequencies', { exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Replace 1 sound' })).toBeEnabled();
+    await check(page, 'sounds, import dialog');
+    await dialog.getByRole('button', { name: '100010' }).click();
+    await check(page, 'sounds, import dialog, file that can\'t be used');
+    await dialog.getByRole('button', { name: 'Replace 1 sound' }).click();
+    await page.getByRole('button', { name: /^Sounds \(/ }).click();
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await check(page, 'sounds, list with a change');
+    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+    await check(page, 'sounds, save dialog');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Replace sound ROMs' }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await check(page, 'sounds, lose changes dialog');
   });
 
   test('settings, checksum and unload warning', async ({ page }) => {

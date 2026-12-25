@@ -1,5 +1,5 @@
 <template>
-    <button type="button" class="play" :class="{ playing: isPlaying, compact }" :aria-label="`${isPlaying ? 'Stop' : 'Play'} ${kind} ${name}`" @click="$emit('toggle')">
+    <button type="button" class="play" :class="{ playing: isPlaying, compact }" :aria-label="[isPlaying ? 'Stop' : 'Play', kind, name].filter(Boolean).join(' ')" @click="$emit('toggle')">
         <svg viewBox="0 0 16 16" aria-hidden="true">
             <rect v-if="isPlaying" x="4" y="4" width="8" height="8" />
             <path v-else d="M5 3v10l8-5z" />
@@ -13,7 +13,8 @@
 export default {
   name: 'SoundButton',
   props: {
-    // The address of the sound or the number of the track, as text
+    // The address of the sound or the number of the track, as text, or what
+    // the sound is called in a window
     name: String,
     kind: { type: String, default: 'sound' },
     isPlaying: Boolean,

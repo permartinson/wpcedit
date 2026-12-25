@@ -26,18 +26,42 @@
                                 <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
                             </div>
                         </div>
+                        <div class="changes">
+                            <StandardButton size="small" @click="chooseImport(null)">Import sounds</StandardButton>
+                            <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
+                            <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
+                            <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
+                            <StandardButton v-if="changeCount > 0" size="small" type="primary" @click="isSaving = true">Save sound ROMs</StandardButton>
+                            <input ref="importFiles" class="visually-hidden" type="file" accept="audio/*,.wav,.mp3" :multiple="importTo === null" tabindex="-1" aria-hidden="true" @change="importChosen">
+                        </div>
                         <div class="search">
                             <p class="label-sm">Search</p>
                             <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
                         </div>
                         <p class="label-md status" role="status">{{ statusText }}</p>
                         <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
-                        <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound"></SoundTable>
+                        <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
                     </template>
                 </template>
             </div>
         </div>
 
+        <ImportSoundsDialog :request="importing" :sounds="sounds ?? []" @close="importing = null" @replaced="soundsReplaced"></ImportSoundsDialog>
+        <AlertDialog :show="isSaving" title="Save sound ROMs" @cancel="isSaving = false">
+            <p class="body-sm">{{ savingText }}</p>
+            <p class="body-sm">You run the saved ROMs in your game at your own risk. Test them carefully in an emulator, such as PinMAME, before you put them in a machine.</p>
+            <div class="alert-footer">
+                <StandardButton type="primary" @click="saveSoundRoms" data-autofocus>Save</StandardButton>
+                <StandardButton @click="isSaving = false">Cancel</StandardButton>
+            </div>
+        </AlertDialog>
+        <AlertDialog :show="isLeaving" title="Replace sound ROMs?" @cancel="isLeaving = false">
+            <p class="body-sm">You have changed the sounds. The changes are lost if you haven't saved them.</p>
+            <div class="alert-footer">
+                <StandardButton type="primary" @click="isLeaving = false" data-autofocus>Cancel</StandardButton>
+                <StandardButton @click="removeFiles">Replace sound ROMs</StandardButton>
+            </div>
+        </AlertDialog>
         <ChooseRomDialog title="Choose a version" text="There is more than one version of the sound here. Which one do you want to use?" :choices="choices" @choose="chooseVersion" @close="choices = []"></ChooseRomDialog>
         <AlertDialog :show="alert !== ''" title="Sound ROMs" @cancel="alert = ''">
             <p class="body-sm">{{ alert }}</p>
@@ -61,6 +85,7 @@
     import LargeIcon from '../components/icons/LargeIcon.vue';
     import AlertDialog from '../components/ui/modals/AlertDialog.vue';
     import ChooseRomDialog from '../components/ui/modals/ChooseRomDialog.vue';
+    import ImportSoundsDialog from '../components/ui/modals/ImportSoundsDialog.vue';
     import SoundRomLoader from '../components/ui/sounds/SoundRomLoader.vue';
     import SoundTable from '../components/ui/sounds/SoundTable.vue';
     import TrackList from '../components/ui/sounds/TrackList.vue';
@@ -93,6 +118,7 @@
         LargeIcon,
         AlertDialog,
         ChooseRomDialog,
+        ImportSoundsDialog,
         SoundRomLoader,
         SoundTable,
         TrackList
@@ -111,13 +137,22 @@
           waiting: null,
           alert: '',
           // { done, count, name } while everything is exported, or null
-          progress: null
+          progress: null,
+          // The sound that the file field is for, or null for several files
+          importTo: null,
+          // { files, sound } while the import window is open, or null
+          importing: null,
+          isSaving: false,
+          // Asks before other sound ROMs are loaded, when there are changes
+          isLeaving: false,
+          // What just happened, for the status text
+          done: ''
         }
       },
       setup() {
         const { game, fileName } = storeToRefs(MainStore);
-        const { files, missing, needsFirst, soundName, check, isReady, error, message, revision } = storeToRefs(SoundStore);
-        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, error, message, revision };
+        const { files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
+        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision };
       },
       beforeRouteEnter() {
         MainStore.setViewTitle("Sounds");
@@ -133,16 +168,20 @@
             this.player.stop();
             this.sounds = null;
             this.query = '';
-            if (!this.isReady) {
-              return;
-            }
-            const sounds = await SoundStore.readSounds();
-            if (sounds) {
-              // They never change, and there are many
-              this.tracks = markRaw(SoundStore.readTracks().map(describeTrack));
-              this.sounds = markRaw(sounds);
-            }
+            this.done = '';
+            await this.readLists();
           }
+        },
+        // The lists stay while they are read again, so that nothing jumps
+        soundRevision() {
+          this.player.stop();
+          return this.readLists();
+        },
+        query() {
+          this.done = '';
+        },
+        shown() {
+          this.done = '';
         }
       },
       computed: {
@@ -177,6 +216,15 @@
             replaced.length > 0 && `${listText(replaced)} ${replaced.length === 1 ? 'is' : 'are'} already loaded, in another version. The new ${replaced.length === 1 ? 'file replaces it' : 'files replace them'}.`
           ].filter(Boolean);
         },
+        savingText() {
+          const names = this.isSaving ? SoundStore.changedFiles().map(({ name }) => name) : [];
+          if (names.length === 0) {
+            return 'The sounds are the same as when they were loaded.';
+          }
+          return names.length === 1
+            ? `The changes are in ${names[0]}. The other sound ROMs stay as they are.`
+            : `The changes are in ${listText(names)}, which are saved in a zip file. Other sound ROMs stay as they are.`;
+        },
         kinds() {
           return [
             { key: 'tracks', name: 'Tracks', count: this.tracks.length },
@@ -197,11 +245,60 @@
             const { done, count, name } = this.progress;
             return `Exporting: ${done} of ${count} ${name}`;
           }
+          if (this.done) {
+            return this.done;
+          }
           const [count, name] = this.shown === 'sounds' ? [this.foundSounds.length, 'sound'] : [this.foundTracks.length, 'track'];
           return `${count} ${name}${count === 1 ? '' : 's'}${this.isSearching ? ' found' : ''}`;
         }
       },
       methods: {
+        async readLists() {
+          if (!this.isReady) {
+            return;
+          }
+          const sounds = await SoundStore.readSounds();
+          if (sounds) {
+            // They are replaced when something changes, and there are many
+            this.tracks = markRaw(SoundStore.readTracks().map(describeTrack));
+            this.sounds = markRaw(sounds);
+          }
+        },
+        // Opens the file field, for one sound or for files named as sounds
+        async chooseImport(sound) {
+          this.importTo = sound;
+          await this.$nextTick();
+          this.$refs.importFiles.value = '';
+          this.$refs.importFiles.click();
+        },
+        importChosen(event) {
+          const files = [...event.target.files];
+          if (files.length > 0) {
+            this.player.stop();
+            this.importing = markRaw({ files, sound: this.importTo });
+          }
+        },
+        soundsReplaced(names) {
+          this.importing = null;
+          this.done = names.length === 1 ? `Sound ${names[0]} is replaced.` : `${names.length} sounds are replaced.`;
+        },
+        undo() {
+          SoundStore.undo();
+          this.done = 'The last change is undone.';
+        },
+        revertAll() {
+          SoundStore.revertAll();
+          this.done = 'All changes to the sounds are undone.';
+        },
+        saveSoundRoms() {
+          this.isSaving = false;
+          const files = SoundStore.changedFiles();
+          if (files.length === 1) {
+            saveDataAsFile(files[0].bytes, files[0].name, 'application/octet-stream');
+          } else if (files.length > 1) {
+            this.saveZip(files, 'sound-roms');
+          }
+        },
         async addFiles(files) {
           let result;
           try {
@@ -236,6 +333,14 @@
           this.waiting = null;
         },
         replaceFiles() {
+          if (this.changeCount > 0) {
+            this.isLeaving = true;
+          } else {
+            this.removeFiles();
+          }
+        },
+        removeFiles() {
+          this.isLeaving = false;
           SoundStore.clear();
           // The button is gone, so the keyboard goes on from the file field
           this.$nextTick(() => this.$el.querySelector('input[type=file]')?.focus());
@@ -370,6 +475,22 @@
 .exports {
     display: flex;
     gap: var(--space-sm);
+}
+.changes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+    margin-top: var(--space-md);
+}
+/* The file field is opened with the buttons, as in the Strings view */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 .search {
     max-width: 44rem;

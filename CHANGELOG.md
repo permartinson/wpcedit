@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Sounds can be replaced with sound files of your own, in any format that the browser can read. Choose "Replace" for a sound, or "Import sounds" for several files that are named as the sounds, such as the ones that the app exports. A new sound takes the same place in the ROM as the old one, with the best quality that fits.
+- Before a sound is replaced you can listen to the old sound, your file and the result, and adjust the volume, the treble limit, and which parts of the sound and which frequencies get the best quality.
+- Replaced sounds can be undone, one step at a time or all at once, and are kept if you reload the page. "Save sound ROMs" saves only the sound ROMs that have changed, with the same names and with correct checksums.
+
+### Changed
+- Updated the DCSExplorer.js library from 0.3.0 to 0.4.0, which encodes the sounds.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

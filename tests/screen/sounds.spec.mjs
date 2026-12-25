@@ -12,6 +12,7 @@ import { WPCEdit } from 'wpcedit';
 import { readZip } from '../../src/helpers/zip.js';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
+import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
@@ -45,7 +46,7 @@ async function openSounds(page) {
 
 async function download(page, button) {
   const waiting = page.waitForEvent('download');
-  await page.getByRole('button', { name: button }).click();
+  await page.getByRole('button', { name: button, exact: true }).click();
   const file = await waiting;
   return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(await file.path())) };
 }
@@ -61,7 +62,7 @@ test.describe('sounds', () => {
       { name: 'game/game.rom', bytes: readRom(romName) }, { name: 'sound/u2.rom', bytes: u2 }, { name: 'sound/u3.rom', bytes: u3 },
     ])));
     await expect(trackRows(page)).toHaveCount(2);
-    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    await expect(page.getByText('Drop the sound ROMs here')).toHaveCount(0);
   });
 
   test('are added one file at a time, and kept until the ROM is unloaded', async ({ page }) => {
@@ -152,6 +153,79 @@ test.describe('sounds', () => {
     expect(await names(allTracks)).toEqual(['track-0000.wav', 'track-0001.wav', 'tracks.txt']);
     await page.getByRole('searchbox', { name: 'Search' }).fill('100010');
     await expect(page.getByRole('status')).toHaveText('1 track found');
+  });
+
+  test('are replaced, undone and saved', async ({ page }) => {
+    const roomy = makeSoundRoms({ roomy: true });
+    const sounds = [upload('u2.rom', roomy.u2), upload('u3.rom', roomy.u3)];
+    await openGame(page, upload(romName, readRom(romName)), ...sounds);
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+
+    // One sound with any file
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace sound 102000' }).click();
+    await (await chooser).setFiles(upload('tone.wav', makeWav({ seconds: 1 })));
+    const dialog = page.getByRole('dialog', { name: 'Replace sound 102000' });
+    await expect(dialog).toContainText('tone.wav replaces the sound.');
+    await expect(dialog).toContainText('2.84 s shorter');
+    await expect(dialog.getByRole('status')).toHaveText(/takes [\d,]+ of 1,016 bytes, with treble up to 5\.9 kHz/);
+    await expect(dialog).toContainText('The file is long for this space');
+
+    // Settings make it again
+    await dialog.getByRole('combobox', { name: 'Treble up to' }).selectOption('2.9 kHz');
+    await expect(dialog.getByRole('status')).toHaveText(/treble up to 2\.9 kHz/);
+    await dialog.getByText('Parts of the sound').click();
+    await dialog.getByRole('button', { name: 'Add a part' }).click();
+    await dialog.getByRole('spinbutton', { name: 'To' }).fill('0');
+    await dialog.getByRole('spinbutton', { name: 'To' }).blur();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Remove part 1' }).click();
+    await expect(dialog.getByRole('alert')).toBeHidden();
+    await dialog.getByRole('button', { name: 'Automatic settings' }).click();
+    await expect(dialog.getByRole('status')).toHaveText(/treble up to 5\.9 kHz/);
+    await dialog.getByRole('button', { name: 'New sound in the ROM' }).click();
+    await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Sound 102000 is replaced.')).toBeVisible();
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    const replaced = await download(page, 'Export sound 102000 as WAV');
+    expect(replaced.bytes.subarray(44).some((byte) => byte !== 0)).toBe(true);
+
+    // The change is still there after a reload, and only its file is saved
+    await page.reload();
+    await openSounds(page);
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    const saved = await download(page, 'Save');
+    expect(saved.name).toBe('u3.rom');
+    expect(saved.bytes).toHaveLength(roomy.u3.length);
+    expect(Buffer.compare(saved.bytes, roomy.u3)).not.toBe(0);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save sound ROMs' })).toHaveCount(0);
+  });
+
+  test('are replaced by the names of the files, and warn when they would be lost', async ({ page }) => {
+    const roomy = makeSoundRoms({ roomy: true });
+    await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', roomy.u2), upload('u3.rom', roomy.u3));
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import sounds' }).click();
+    const wav = makeWav({ seconds: 1 });
+    await (await chooser).setFiles([upload('102000.wav', wav), upload('100010.wav', Buffer.from('not a sound')), upload('other.wav', wav)]);
+    const dialog = page.getByRole('dialog', { name: 'Import sounds' });
+    await expect(dialog).toContainText('Left out: other.wav.');
+    await expect(dialog.getByRole('button', { name: "100010 (can't be used)" })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Replace 1 sound' }).click();
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Replace sound ROMs' }).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Revert all' }).click();
+    await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
   });
 });
 

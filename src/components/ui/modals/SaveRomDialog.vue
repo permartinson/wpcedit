@@ -9,6 +9,7 @@
         </ModalHeader>
         <div class="modal-body">
             <p class="body-sm" v-if="changeCount > 0">{{ changeCount }} {{ changeCount == 1 ? 'change' : 'changes' }} will be saved.</p>
+            <p class="body-sm" v-if="soundChangeCount > 0">This doesn't save the changed sounds. They are in other files, which are saved in the Sounds view.</p>
             <p class="body-sm">You run the saved ROM in your game at your own risk. Test it carefully in an emulator, such as PinMAME, before you put it in a machine.</p>
             <div class="checksum" v-if="!checksumOff">
                 <h3 class="label-md checksum-title">Checksum</h3>
@@ -33,8 +34,10 @@ import StandardButton from '../buttons/StandardButton.vue';
 import CheckBox from '../CheckBox.vue';
 import store from "../../../stores/store.js";
 import { useMainStore } from '../../../stores/mainStore.js';
+import { useSoundStore } from '../../../stores/soundStore.js';
 
 const MainStore = useMainStore(store);
+const SoundStore = useSoundStore(store);
 
 // Asks whether the checksum should be updated before the ROM is saved. It is
 // done on a copy, so the ROM being edited never changes.
@@ -60,6 +63,9 @@ export default {
     computed: {
         changeCount() {
             return MainStore.changes.length;
+        },
+        soundChangeCount() {
+            return SoundStore.changeCount;
         }
     },
     watch: {

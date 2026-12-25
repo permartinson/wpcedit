@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { DCSExplorer, formatAddress } from 'dcsexplorer';
+import { DCSExplorer, EncodedSound, formatAddress } from 'dcsexplorer';
 import { get, set } from './idb.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
 import { fileNameOf } from '../helpers/romFiles.js';
@@ -9,10 +9,17 @@ import { fileNameOf } from '../helpers/romFiles.js';
 // store's state, so that Vue doesn't make the data reactive.
 let soundFiles = [];
 let sounds = null;
+// The changes to the sounds, in order. Each is a list of new sounds that were
+// imported together, as [{ index, bytes }].
+let changes = [];
 
 // How many sounds are read between the pauses that let the browser draw
 const soundsPerPause = 25;
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// A new sound as edit() wants it. Only the bytes are used, and they are what
+// is kept in the browser.
+const storedSound = (bytes) => new EncodedSound({ bytes, samples: new Int16Array(0), address: 0, level: 0, highCut: 0 });
 
 const noFiles = () => ({ files: [], missing: [], needsFirst: false, soundName: '' });
 
@@ -31,6 +38,10 @@ export const useSoundStore = defineStore('soundStore', {
         message: '',
         // Counts up when other sound ROMs are loaded, so that views read them again
         revision: 0,
+        // How many changes there are to the sounds, for Undo
+        changeCount: 0,
+        // Counts up when sounds have changed, so that views read them again
+        soundRevision: 0,
     }),
     actions: {
         // Works out what adding files would do (see planSoundFiles())
@@ -60,6 +71,7 @@ export const useSoundStore = defineStore('soundStore', {
         },
         show(files, check) {
             const described = describeFiles(files);
+            changes = [];
             soundFiles = described.files.map(({ path, bytes }) => ({ path, bytes }));
             sounds = null;
             this.files = described.files.map(({ path, chip, isDamaged }) => ({ name: fileNameOf(path), chip: chipNames([chip])[0], isDamaged }));
@@ -76,39 +88,102 @@ export const useSoundStore = defineStore('soundStore', {
                 }
             }
             this.isReady = sounds !== null;
+            this.changeCount = 0;
             this.revision++;
         },
         save() {
             set('soundRoms', { files: soundFiles, check: this.check });
+            this.saveChanges();
         },
-        // Loads the sound ROMs again when the app starts
+        saveChanges() {
+            set('soundEdits', changes);
+        },
+        // Loads the sound ROMs again when the app starts: as they were loaded,
+        // and the changes, which are made again.
         async restore() {
             const saved = await get('soundRoms');
             if (saved?.files?.length > 0) {
                 this.show(saved.files, saved.check);
+                try {
+                    this.replay(await get('soundEdits') ?? []);
+                } catch (error) {
+                    console.warn(`The changes to the sounds could not be made again. ${error.message}`);
+                }
             }
         },
         clear() {
             soundFiles = [];
             sounds = null;
+            changes = [];
             this.$reset();
             set('soundRoms', null);
+            set('soundEdits', null);
+        },
+        // Replaces sounds, as one change. `news` is [{ index, sound }] with
+        // each sound from the encoder. Throws if one of them doesn't fit.
+        replaceSounds(news) {
+            this.replay([...changes, news.map(({ index, sound }) => ({ index, bytes: sound.bytes }))]);
+            this.saveChanges();
+        },
+        // Takes back the last change
+        undo() {
+            this.replay(changes.slice(0, -1));
+            this.saveChanges();
+        },
+        revertAll() {
+            this.replay([]);
+            this.saveChanges();
+        },
+        // Makes the changes on the sound ROMs as they were loaded. If one of
+        // them can't be made, it goes back to the changes from before.
+        replay(wanted) {
+            if (!sounds) {
+                return;
+            }
+            const make = (list) => {
+                sounds.sounds.revert();
+                list.flat().forEach(({ index, bytes }) => sounds.sounds.edit(index, storedSound(bytes)));
+            };
+            try {
+                make(wanted);
+                changes = wanted;
+            } catch (error) {
+                make(changes);
+                throw error;
+            } finally {
+                this.changeCount = changes.length;
+                this.soundRevision++;
+            }
+        },
+        // The sound ROMs that have changed, as [{ name, bytes }], with the
+        // names that they were loaded with
+        changedFiles() {
+            return (sounds?.changedFiles ?? []).map(({ inputIndex, bytes }) => ({ name: fileNameOf(soundFiles[inputIndex].path), bytes }));
+        },
+        // The sound ROMs as they were loaded, for the encoder
+        originalFiles() {
+            return soundFiles.map(({ bytes }) => bytes);
+        },
+        // The sound as samples, without the frame where it fades out
+        samplesOf(index) {
+            return sounds?.sounds.get(index)?.samples.slice(0, -240) ?? null;
         },
         // The sounds as [{ index, address, name, duration, size, tracks,
-        // isLooped }]. Reading them takes a moment, so there are pauses.
-        // Returns null if other sound ROMs were loaded meanwhile.
+        // isLooped, room, isEdited }]. Reading them takes a moment, so there are pauses.
+        // Returns null if the sounds changed meanwhile.
         async readSounds() {
             const rom = sounds;
+            const { soundRevision } = this;
             const list = [];
             for (let index = 0; index < (rom?.sounds.count ?? 0); index++) {
                 if (index > 0 && index % soundsPerPause === 0) {
                     await pause();
-                    if (rom !== sounds) {
+                    if (rom !== sounds || soundRevision !== this.soundRevision) {
                         return null;
                     }
                 }
-                const { address, duration, size, tracks, isLooped } = rom.sounds.info(index);
-                list.push({ index, name: formatAddress(address), duration, size, tracks, isLooped });
+                const { address, duration, size, room, tracks, isLooped, isEdited } = rom.sounds.info(index);
+                list.push({ index, name: formatAddress(address), duration, size, room, tracks, isLooped, isEdited });
             }
             return list;
         },

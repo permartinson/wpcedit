@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { DCSExplorer } from 'dcsexplorer';
 import { chipNames, findGame, findKnownRom, listText, planSoundFiles, unsupportedReason } from '../src/helpers/soundRoms.js';
 import { soundRomList } from '../src/helpers/soundRomList.js';
 import { describeTrack, formatDuration, searchSounds, searchTracks, soundsText } from '../src/helpers/soundText.js';
 import { findGames, readRomFiles } from '../src/helpers/romFiles.js';
+import { automaticSettings, bands, encodeOptions, isTooLoud, lengthText, matchFiles, matchingVolume, mixChannels, sectionsProblem, toSamples } from '../src/helpers/soundImport.js';
 import { readZip, writeZip } from '../src/helpers/zip.js';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { useSoundStore } from '../src/stores/soundStore.js';
@@ -159,6 +161,109 @@ describe('sound store', () => {
     expect(store.files).toEqual([]);
     await store.restore();
     expect(store.isReady).toBe(false);
+  });
+});
+
+describe('replacing sounds', () => {
+  const roomy = makeSoundRoms({ roomy: true });
+  const tone = Int16Array.from({ length: 24000 }, (_, i) => 5000 * Math.sin(i / 9));
+  let store;
+  let sound;
+  beforeEach(() => {
+    saved.clear();
+    setActivePinia(createPinia());
+    store = useSoundStore();
+    store.clear();
+    store.addFromStart([file('zip/u2.rom', roomy.u2), file('zip/u3.rom', roomy.u3)], game, 'game.rom');
+    sound = DCSExplorer.load([roomy.u2, roomy.u3]).sounds.encode(2, tone);
+  });
+  const isSilent = () => store.samplesOf(2).every((sample) => sample === 0);
+
+  it('changes the sound and the file that it is in, until it is undone', async () => {
+    expect((await store.readSounds())[2]).toMatchObject({ name: '102000', room: 1016, isEdited: false });
+    store.replaceSounds([{ index: 2, sound }]);
+    expect(store.changeCount).toBe(1);
+    expect((await store.readSounds())[2]).toMatchObject({ isEdited: true, size: sound.size });
+    expect(isSilent()).toBe(false);
+    const [changed, ...rest] = store.changedFiles();
+    expect(rest).toEqual([]);
+    expect(changed.name).toBe('u3.rom');
+    expect(planSoundFiles({ incoming: [file('u2', roomy.u2), file('u3', changed.bytes)], game }).files).toHaveLength(2);
+    expect(Buffer.compare(store.originalFiles()[1], roomy.u3)).toBe(0);
+
+    store.replaceSounds([{ index: 2, sound }]);
+    store.undo();
+    expect(store.changeCount).toBe(1);
+    store.undo();
+    expect(isSilent()).toBe(true);
+    expect(store.changedFiles()).toEqual([]);
+  });
+
+  it('keeps the changes in the browser until the sound ROMs are removed', async () => {
+    store.replaceSounds([{ index: 2, sound }]);
+    setActivePinia(createPinia());
+    store = useSoundStore();
+    await store.restore();
+    expect(store.changeCount).toBe(1);
+    expect(isSilent()).toBe(false);
+    store.revertAll();
+    expect(isSilent()).toBe(true);
+    expect(saved.get('soundEdits')).toEqual([]);
+    store.replaceSounds([{ index: 2, sound }]);
+    store.clear();
+    expect(saved.get('soundEdits')).toBeNull();
+  });
+
+  it('changes nothing if one of the sounds doesn\'t fit', () => {
+    store.replaceSounds([{ index: 2, sound }]);
+    expect(() => store.replaceSounds([{ index: 2, sound }, { index: 0, sound }])).toThrow(/room for 16/);
+    expect(store.changeCount).toBe(1);
+    expect(isSilent()).toBe(false);
+  });
+});
+
+describe('preparing sound files', () => {
+  it('finds the sounds by the names of the files', () => {
+    const sounds = [{ index: 0, name: '12B4EC', size: 9 }, { index: 1, name: '0000FF' }];
+    const files = ['12b4ec.wav', '0000FF.wav', 'other.mp3', '12B4EC.mp3'].map((name) => ({ name }));
+    const { found, unknown } = matchFiles(files, sounds);
+    expect(found).toEqual([{ file: files[3], sound: sounds[0] }]);
+    expect(unknown).toEqual([files[1], files[2]]);
+  });
+
+  it('mixes the channels and changes the volume', () => {
+    const sound = mixChannels([Float32Array.of(0.5, 1, -1), Float32Array.of(0, 1, -1)]);
+    expect([...toSamples(sound)]).toEqual([8192, 32767, -32768]);
+    expect(toSamples(sound, -6)[0]).toBe(4106);
+    expect(isTooLoud(sound, 0)).toBe(false);
+    expect(isTooLoud(sound, 1)).toBe(true);
+    expect(matchingVolume(sound, toSamples(sound, -6.5))).toBeCloseTo(-6.5);
+    expect(matchingVolume(sound, new Int16Array(3))).toBe(0);
+  });
+
+  it('keeps every sample of a 16-bit file as it is', () => {
+    const samples = Int16Array.from({ length: 65536 }, (_, i) => i - 32768);
+    expect(toSamples(Float32Array.from(samples, (sample) => sample / 32768))).toEqual(samples);
+  });
+
+  it('sends only what isn\'t automatic to the encoder', () => {
+    const settings = automaticSettings();
+    expect(encodeOptions(settings)).toEqual({});
+    const sections = [{ start: 0, end: 1, quality: 3 }];
+    settings.bandQuality[2] = 4;
+    expect(encodeOptions({ ...settings, highCut: 5000, sections })).toEqual({ highCut: 5000, bandQuality: settings.bandQuality, sections });
+    expect(sectionsProblem(sections)).toBe('');
+    expect(sectionsProblem([{ start: 1, end: 1, quality: 3 }])).not.toBe('');
+    expect(sectionsProblem([{ start: 0, end: NaN, quality: 3 }])).not.toBe('');
+  });
+
+  it('describes the frequency bands and the length', () => {
+    expect(bands.map(({ end }) => end)).toEqual([4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 128].map((n) => n * 31250 / 256));
+    expect(bands[1].name).toBe('488 Hz to 977 Hz');
+    expect(lengthText(1, 1.01, false)).toBe('');
+    expect(lengthText(1, 1.5, false)).toMatch(/0\.50 s longer.*cut off/);
+    expect(lengthText(1, 0.5, false)).toMatch(/shorter.*silence/);
+    expect(lengthText(1, 0.5, true)).toMatch(/repeats/);
   });
 });
 

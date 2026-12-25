@@ -8,16 +8,18 @@
                 <th scope="col" class="label-sm">Size in ROM</th>
                 <th scope="col" class="label-sm tracks">Tracks</th>
                 <th scope="col" class="label-sm">Export</th>
+                <th scope="col" class="label-sm">Import</th>
             </tr>
         </thead>
         <tbody>
             <tr v-for="sound in sounds" :key="sound.index">
                 <td><SoundButton v-if="sound.size !== undefined" :name="sound.name" :isPlaying="playing === sound.index" @toggle="$emit('toggle', sound.index)"></SoundButton></td>
-                <th scope="row" class="body-sm"><span class="mono">{{ sound.name }}</span><span v-if="sound.isLooped" class="note"> repeats</span></th>
+                <th scope="row" class="body-sm"><span class="mono">{{ sound.name }}</span><span v-if="sound.isLooped" class="note"> repeats</span><span v-if="sound.isEdited" class="changed"> changed</span></th>
                 <td class="body-sm">{{ formatDuration(sound.duration) }}</td>
                 <td class="body-sm">{{ sound.size === undefined ? 'Damaged' : `${sound.size.toLocaleString('en-US')} bytes` }}</td>
                 <td class="body-sm mono tracks">{{ tracksText(sound) }}</td>
                 <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Export sound ${sound.name} as WAV`" @click="$emit('export', sound)">WAV</StandardButton></td>
+                <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Replace sound ${sound.name}`" @click="$emit('replace', sound)">Replace</StandardButton></td>
             </tr>
         </tbody>
     </table>
@@ -44,7 +46,7 @@ export default {
     // What is playing, see SoundsView.vue
     playing: [Number, String]
   },
-  emits: ['toggle', 'export'],
+  emits: ['toggle', 'export', 'replace'],
   methods: {
     formatDuration,
     tracksText({ tracks }) {
@@ -82,6 +84,9 @@ export default {
 }
 .note {
     color: var(--grey8);
+}
+.changed {
+    color: var(--accent);
 }
 @media screen and (max-width: 600px) {
     .tracks {
