@@ -1,5 +1,5 @@
-// Plays one sound at a time. `playing` is the index of the sound that is
-// heard, or null, and can be used in templates.
+// Plays one sound at a time. `playing` is the key that the sound was started
+// with, or null, and can be used in templates.
 import { reactive } from 'vue';
 
 export function createSoundPlayer() {
@@ -9,12 +9,12 @@ export function createSoundPlayer() {
     const player = reactive({
         playing: null,
         // `wav` is a WAV file as a Uint8Array
-        async play(index, wav) {
+        async play(key, wav) {
             player.stop();
             url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
             const started = new Audio(url);
             audio = started;
-            player.playing = index;
+            player.playing = key;
             const ended = () => {
                 if (audio === started) {
                     player.stop();

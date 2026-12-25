@@ -41,8 +41,8 @@ export default {
   props: {
     // As from readSounds() in stores/soundStore.js
     sounds: Array,
-    // The index of the sound that is playing, or null
-    playing: Number
+    // What is playing, see SoundsView.vue
+    playing: [Number, String]
   },
   emits: ['toggle', 'export'],
   methods: {

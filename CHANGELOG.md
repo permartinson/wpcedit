@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Whole tracks can be played and exported as one WAV file, with their sounds mixed together as in the game, with levels and fades. A part that repeats is played once and has loop points. All tracks can be exported as a zip file.
+
+### Changed
+- The Sounds view shows the tracks first, and the sounds after them.
+- The export of the sounds in a track is called "Parts". "Export all" exports the tracks or the sounds, whichever are shown.
+- Updated the DCSExplorer.js library from 0.2.0 to 0.3.0, which mixes the tracks.
+
 ## [0.10.0] - 2026-12-25
 
 ### Added

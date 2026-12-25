@@ -325,11 +325,11 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'sounds, question dialog');
     await page.keyboard.press('Escape');
     await page.setInputFiles('input[type=file]', file('u3.rom', one.u3));
-    await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
-    await check(page, 'sounds, list');
-    await page.getByRole('button', { name: /^Tracks/ }).click();
     await expect(page.getByRole('heading', { name: 'Track 0000' })).toBeVisible();
     await check(page, 'sounds, tracks');
+    await page.getByRole('button', { name: /^Sounds/ }).click();
+    await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
+    await check(page, 'sounds, list');
   });
 
   test('settings, checksum and unload warning', async ({ page }) => {

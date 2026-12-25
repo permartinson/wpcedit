@@ -135,6 +135,9 @@ describe('sound store', () => {
     expect(sounds.map(({ name, tracks, isLooped }) => [name, tracks, isLooped])).toEqual([['100010', [0], true], ['100030', [0, 1], false]]);
     expect(new TextDecoder().decode(store.wavOf(0).subarray(0, 4))).toBe('RIFF');
     expect(store.tracksText()).toMatch(/^Track 0000/);
+    // The whole track: an intro of 50 frames and a loop of 100, with 1 frame after it
+    expect(store.trackWavOf(0)).toHaveLength(44 + 151 * 480 + 68);
+    expect(store.trackWavOf(9)).toBeNull();
     expect(soundsText(sounds).split('\n')[1]).toBe('100010.wav\t0.77\t18\tyes\t0000');
   });
 

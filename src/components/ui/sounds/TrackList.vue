@@ -2,9 +2,13 @@
     <ul class="tracks">
         <li v-for="track in tracks" :key="track.number" class="track">
             <div class="track-header">
+                <SoundButton v-if="track.isPlayable" kind="track" :name="track.name" :isPlaying="playing === trackKey(track)" @toggle="$emit('toggleTrack', track)"></SoundButton>
                 <h3 class="label-md">Track <span class="mono">{{ track.name }}</span></h3>
                 <p class="label-sm">{{ track.parts.length > 0 ? `${formatDuration(track.duration)}, channel ${track.channel}` : `Channel ${track.channel}` }}</p>
-                <StandardButton v-if="hasSounds(track)" size="small" class="export" :aria-label="`Export track ${track.name} as a zip file`" @click="$emit('export', track)">Export</StandardButton>
+                <div class="exports">
+                    <StandardButton v-if="track.isPlayable" size="small" :aria-label="`Export track ${track.name} as WAV`" @click="$emit('export', track)">WAV</StandardButton>
+                    <StandardButton v-if="hasSounds(track)" size="small" :aria-label="`Export the parts of track ${track.name} as a zip file`" @click="$emit('exportParts', track)">Parts</StandardButton>
+                </div>
             </div>
             <p v-if="track.note" class="body-sm">{{ track.note }}</p>
             <p v-else-if="track.parts.length === 0" class="body-sm">Plays no sounds.</p>
@@ -26,7 +30,7 @@
 <script>
 import SoundButton from './SoundButton.vue';
 import StandardButton from '../buttons/StandardButton.vue';
-import { formatDuration } from '../../../helpers/soundText.js';
+import { formatDuration, trackKey } from '../../../helpers/soundText.js';
 
 // The tracks, with the sounds they play in order: intro, parts and loop
 export default {
@@ -38,12 +42,13 @@ export default {
   props: {
     // As from describeTrack() in helpers/soundText.js
     tracks: Array,
-    // The index of the sound that is playing, or null
-    playing: Number
+    // What is playing, see SoundsView.vue
+    playing: [Number, String]
   },
-  emits: ['toggle', 'export'],
+  emits: ['toggle', 'toggleTrack', 'export', 'exportParts'],
   methods: {
     formatDuration,
+    trackKey,
     hasSounds({ parts }) {
       return parts.some(({ items }) => items.some(({ sound }) => sound !== undefined));
     }
@@ -72,7 +77,9 @@ export default {
 .track-header h3 {
     margin: 0;
 }
-.export {
+.exports {
+    display: flex;
+    gap: var(--space-sm);
     margin-left: auto;
 }
 .track .body-sm {

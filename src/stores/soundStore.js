@@ -121,6 +121,11 @@ export const useSoundStore = defineStore('soundStore', {
             const loop = sounds?.sounds.info(index)?.isLooped ?? false;
             return sounds?.sounds.get(index)?.toWav({ loop }) ?? null;
         },
+        // The whole track as a WAV file, or null if it plays nothing or has a
+        // damaged sound. One with a part that repeats has loop points.
+        trackWavOf(number) {
+            return sounds?.tracks.mix(number)?.toWav() ?? null;
+        },
         tracksText() {
             return sounds?.tracks.toText() ?? '';
         },

@@ -14,7 +14,8 @@ export function formatDuration(duration) {
 }
 
 // A track from the library as the view shows it: { number, name, channel,
-// duration, note, parts: [{ title, items }] }. The parts are "Intro" and
+// duration, note, isPlayable, parts: [{ title, items }] }. A track is playable
+// if it plays something, itself or through a track that it starts. The parts are "Intro" and
 // "Loop", or one without a title. An item is a sound, { key, sound, name,
 // duration, note }, or another track that starts, { key, text }. The places
 // where a waiting track can start are only in the exported list: there can be
@@ -42,9 +43,13 @@ export function describeTrack(track) {
         note: track.deferredTrack === undefined
             ? ''
             : `Asks for track ${formatTrackNumber(track.deferredTrack)}, which starts when the music is ready for it.`,
+        isPlayable: items.length > 0,
         parts,
     };
 }
+
+// What the player calls a track that is playing. A sound has its index.
+export const trackKey = ({ number }) => `track ${number}`;
 
 function describeSound({ sound, address, frameCount, repeats }) {
     const note = repeats === 1 ? '' : repeats === 0 ? 'until stopped' : `${repeats} times`;

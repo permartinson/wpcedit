@@ -351,6 +351,15 @@ test('sounds can be added, played and exported with the keyboard only', async ({
 
   await tabTo(page, 'Choose sound ROM files or zip files');
   await page.setInputFiles('input[type=file]', [file('u2.rom', u2), file('u3.rom', u3)]);
+  await expect(page.getByRole('status')).toHaveText('2 tracks');
+  await tabTo(page, 'Play track 0000');
+  await page.keyboard.press('Enter');
+  expect(await focusedName(page)).toBe('Stop track 0000');
+  await page.keyboard.press('Space');
+  await tabTo(page, 'Export the parts of track 0001 as a zip file');
+  await tabTo(page, 'Export track 0001 as WAV', { key: 'Shift+Tab' });
+  await tabTo(page, 'Sounds (2)', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('2 sounds');
   await tabTo(page, 'Play sound 100010');
   await page.keyboard.press('Enter');
@@ -366,7 +375,6 @@ test('sounds can be added, played and exported with the keyboard only', async ({
   await expect(page.getByRole('status')).toHaveText('2 sounds found');
   await tabTo(page, 'Tracks (2)', { key: 'Shift+Tab' });
   await page.keyboard.press('Space');
-  await tabTo(page, 'Export track 0001 as a zip file');
 
   // The button goes away, and the file field is next
   await tabTo(page, 'Replace sound ROMs', { key: 'Shift+Tab' });

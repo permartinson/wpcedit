@@ -16,13 +16,13 @@
 
                     <p v-if="isReady && sounds === null" class="label-md" role="status">Reading the sounds…</p>
                     <template v-if="isReady && sounds !== null">
-                        <p class="body-sm">The ROM has no names for the sounds, only addresses. The game plays them through tracks: a track plays one or more sounds, and music often has an intro and a part that repeats.</p>
+                        <p class="body-sm">The game plays tracks. A track plays one or more sounds, and music often has an intro and a part that repeats. The ROM has no names for them, only numbers for the tracks and addresses for the sounds.</p>
                         <div class="tools">
                             <div class="kinds" role="group" aria-label="Show">
                                 <StandardButton v-for="kind in kinds" :key="kind.key" size="small" :type="shown === kind.key ? 'primary' : ''" :aria-pressed="shown === kind.key" @click="shown = kind.key">{{ kind.name }} ({{ kind.count }})</StandardButton>
                             </div>
                             <div class="exports">
-                                <StandardButton size="small" :disabled="progress !== null" @click="exportAll">Export all sounds</StandardButton>
+                                <StandardButton size="small" :disabled="progress !== null" @click="exportAll">Export all {{ shown }}</StandardButton>
                                 <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
                             </div>
                         </div>
@@ -31,8 +31,8 @@
                             <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
                         </div>
                         <p class="label-md status" role="status">{{ statusText }}</p>
-                        <SoundTable v-if="shown === 'sounds'" :sounds="foundSounds" :playing="player.playing" @toggle="toggle" @export="exportSound"></SoundTable>
-                        <TrackList v-else :tracks="foundTracks" :playing="player.playing" @toggle="toggle" @export="exportTrack"></TrackList>
+                        <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
+                        <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound"></SoundTable>
                     </template>
                 </template>
             </div>
@@ -71,7 +71,7 @@
     import { useSoundStore } from '../stores/soundStore.js';
     import { readRomFiles } from '../helpers/romFiles.js';
     import { findGame, listText, unsupportedReason } from '../helpers/soundRoms.js';
-    import { describeTrack, searchSounds, searchTracks, soundsText } from '../helpers/soundText.js';
+    import { describeTrack, searchSounds, searchTracks, soundsText, trackKey } from '../helpers/soundText.js';
     import { createSoundPlayer } from '../helpers/soundPlayer.js';
     import { saveDataAsFile } from '../helpers/export.js';
     import { writeZip } from '../helpers/zip.js';
@@ -79,8 +79,8 @@
     const MainStore = useMainStore(store);
     const SoundStore = useSoundStore(store);
 
-    // How many sounds are decoded between the pauses in an export
-    const soundsPerPause = 10;
+    // How many sounds or tracks are decoded between the pauses in an export
+    const exportedPerPause = 10;
     const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     // The sounds of the game, from its sound ROMs. They can come with the
@@ -102,7 +102,7 @@
           // What the store has read, or null until it is done
           sounds: null,
           tracks: [],
-          shown: 'sounds',
+          shown: 'tracks',
           query: '',
           player: createSoundPlayer(),
           // The versions of the sound to choose from, when there are several
@@ -110,7 +110,7 @@
           // A plan from the store that needs a yes, or null
           waiting: null,
           alert: '',
-          // How many sounds an export has decoded, or null
+          // { done, count, name } while everything is exported, or null
           progress: null
         }
       },
@@ -179,8 +179,8 @@
         },
         kinds() {
           return [
-            { key: 'sounds', name: 'Sounds', count: this.sounds.length },
-            { key: 'tracks', name: 'Tracks', count: this.tracks.length }
+            { key: 'tracks', name: 'Tracks', count: this.tracks.length },
+            { key: 'sounds', name: 'Sounds', count: this.sounds.length }
           ];
         },
         isSearching() {
@@ -194,7 +194,8 @@
         },
         statusText() {
           if (this.progress !== null) {
-            return `Exporting: ${this.progress} of ${this.sounds.length} sounds`;
+            const { done, count, name } = this.progress;
+            return `Exporting: ${done} of ${count} ${name}`;
           }
           const [count, name] = this.shown === 'sounds' ? [this.foundSounds.length, 'sound'] : [this.foundTracks.length, 'track'];
           return `${count} ${name}${count === 1 ? '' : 's'}${this.isSearching ? ' found' : ''}`;
@@ -239,14 +240,31 @@
           // The button is gone, so the keyboard goes on from the file field
           this.$nextTick(() => this.$el.querySelector('input[type=file]')?.focus());
         },
-        async toggle(index) {
-          if (this.player.playing === index) {
+        toggleSound(index) {
+          return this.toggle(index, () => SoundStore.wavOf(index));
+        },
+        toggleTrack(track) {
+          return this.toggle(trackKey(track), () => this.trackWav(track));
+        },
+        // Null, with a message, if a sound in the track is damaged
+        trackWav({ number, name }) {
+          const wav = SoundStore.trackWavOf(number);
+          if (!wav) {
+            this.alert = `Track ${name} can't be played. It has no sounds, or one of them is damaged.`;
+          }
+          return wav;
+        },
+        async toggle(key, getWav) {
+          if (this.player.playing === key) {
             this.player.stop();
             return;
           }
-          const wav = SoundStore.wavOf(index);
+          const wav = getWav();
+          if (!wav) {
+            return;
+          }
           try {
-            await this.player.play(index, wav);
+            await this.player.play(key, wav);
           } catch (error) {
             this.alert = `The browser can't play the sound: ${error.message}`;
           }
@@ -263,10 +281,16 @@
           const zip = new Blob(writeZip(files));
           saveDataAsFile(zip, `${this.nameWithoutExtension()}-${suffix}.zip`, 'application/zip');
         },
-        exportTrack({ number, name }) {
+        exportTrack(track) {
+          const wav = this.trackWav(track);
+          if (wav) {
+            saveDataAsFile(wav, `${this.nameWithoutExtension()}-track-${track.name}.wav`, 'audio/wav');
+          }
+        },
+        exportTrackParts({ number, name }) {
           const track = SoundStore.readTracks().find((other) => other.number === number);
           const sounds = this.sounds.filter(({ index }) => track.sounds.some(({ sound }) => sound === index));
-          this.saveZip([...this.wavFiles(sounds), textFile(`track-${name}.txt`, track.toText())], `track-${name}`);
+          this.saveZip([...this.wavFiles(sounds), textFile(`track-${name}.txt`, track.toText())], `track-${name}-parts`);
         },
         exportTrackList() {
           saveDataAsFile(SoundStore.tracksText(), `${this.nameWithoutExtension()}-tracks.txt`, 'text/plain');
@@ -277,21 +301,42 @@
             .map(({ index, name }) => ({ name: `${name}.wav`, bytes: SoundStore.wavOf(index) }))
             .filter(({ bytes }) => bytes !== null);
         },
+        // The tracks or the sounds, whichever is shown
         async exportAll() {
-          const { sounds, revision } = this;
+          const { shown, sounds } = this;
+          const files = shown === 'tracks'
+            ? await this.convertAll(this.tracks.filter(({ isPlayable }) => isPlayable), shown, (tracks) => this.trackWavFiles(tracks))
+            : await this.convertAll(sounds, shown, (some) => this.wavFiles(some));
+          if (!files) {
+            return;
+          }
+          if (shown === 'sounds') {
+            files.push(textFile('sounds.txt', soundsText(sounds)));
+          }
+          files.push(textFile('tracks.txt', SoundStore.tracksText()));
+          this.saveZip(files, shown);
+        },
+        trackWavFiles(tracks) {
+          return tracks
+            .map(({ number, name }) => ({ name: `track-${name}.wav`, bytes: SoundStore.trackWavOf(number) }))
+            .filter(({ bytes }) => bytes !== null);
+        },
+        // Converts a few at a time, and shows how far it is. Returns null if
+        // there are other sound ROMs or another view before it is done.
+        async convertAll(items, name, convert) {
+          const { revision } = this;
           const files = [];
-          for (let start = 0; start < sounds.length; start += soundsPerPause) {
-            this.progress = start;
+          for (let start = 0; start < items.length; start += exportedPerPause) {
+            this.progress = { done: start, count: items.length, name };
             await pause();
             if (this.revision !== revision || !this.$el?.isConnected) {
               this.progress = null;
-              return; // other sound ROMs, or another view
+              return null;
             }
-            files.push(...this.wavFiles(sounds.slice(start, start + soundsPerPause)));
+            files.push(...convert(items.slice(start, start + exportedPerPause)));
           }
           this.progress = null;
-          files.push(textFile('sounds.txt', soundsText(sounds)), textFile('tracks.txt', SoundStore.tracksText()));
-          this.saveZip(files, 'sounds');
+          return files;
         }
       }
     }
