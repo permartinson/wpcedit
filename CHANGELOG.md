@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-25
+
 ### Added
 - Sounds can be replaced in the three games from 1993 too: Star Trek: The Next Generation, Indiana Jones and Judge Dredd. It works as for the other games, but their older sound formats give a little more noise in the same space.
 
@@ -244,7 +246,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/permartinson/wpcedit/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/permartinson/wpcedit/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/permartinson/wpcedit/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/permartinson/wpcedit/compare/v0.11.0...v0.12.0
