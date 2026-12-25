@@ -1,8 +1,7 @@
 // The WPC games and their known sound ROMs, to tell which game a sound ROM is
 // for. `number` is the game's number in its service menu, and `roms` has the
-// CRC-32 of each known version of every chip. `sound` is the sound format:
-// 'dcs' (from 1994), 'dcs-1993' (the three first games with DCS) or
-// 'before-dcs'.
+// CRC-32 of each known version of every chip. `sound` is the sound system:
+// 'dcs' or 'before-dcs'.
 //
 // The numbers come from the game definitions of PinMAME, December 2026
 // (https://github.com/vpinball/pinmame, src/wpc), and from SlugFest itself.
@@ -239,7 +238,7 @@ export const soundRomList = [
   {
     number: 50017,
     name: 'Indiana Jones: The Pinball Adventure',
-    sound: 'dcs-1993',
+    sound: 'dcs',
     roms: {
       U2: ['fbd91a0d', '508d27c5', '89061ade'],
       U3: ['3f12a996'],
@@ -292,7 +291,7 @@ export const soundRomList = [
   {
     number: 20020,
     name: 'Judge Dredd',
-    sound: 'dcs-1993',
+    sound: 'dcs',
     roms: {
       U2: ['7a59ec18', 'd8f453c6'],
       U3: ['42f52faa', '0a11f673'],
@@ -481,7 +480,7 @@ export const soundRomList = [
   {
     number: 50023,
     name: 'Star Trek: The Next Generation',
-    sound: 'dcs-1993',
+    sound: 'dcs',
     roms: {
       U2: ['c3bd7bf5', 'e9fe68fe', 'bdef8b2c'],
       U3: ['9456cac7', '368cfd89'],

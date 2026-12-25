@@ -286,6 +286,26 @@ test.describe('sounds', () => {
     await page.getByRole('button', { name: 'Revert all' }).click();
     await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
   });
+
+  test('from 1993 are played and have tracks that are edited, but are not replaced', async ({ page }) => {
+    const old = makeSoundRoms({ from1993: true });
+    await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', old.u2), upload('u3.rom', old.u3));
+    await expect(page.getByText("The sounds of this game can't be replaced yet")).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Import sounds' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Edit track 0001' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit track 0001' });
+    await dialog.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).fill('0.2');
+    await dialog.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).press('Enter');
+    await dialog.getByRole('button', { name: 'Change track' }).click();
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sounds (2)' }).click();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.getByRole('columnheader', { name: 'Import' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Replace sound \d/ })).toHaveCount(0);
+    expect((await download(page, 'Export sound 100030 as WAV')).bytes.length).toBeGreaterThan(44);
+  });
 });
 
 test('a game from before the DCS sound system says so, and asks for nothing', async ({ page }) => {

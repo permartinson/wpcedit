@@ -80,21 +80,11 @@ function compareGames(soundGame, soundText, game) {
   return names.some((name) => letters(soundText).includes(name)) ? 'same' : 'unknown';
 }
 
-const unsupportedTexts = {
-  'dcs-1993': "have an older version of the DCS sound format, from 1993, that WPC Edit can't read.",
-  'before-dcs': "are from before the DCS sound system, and WPC Edit can't read them yet.",
-};
-
 // Why the sound of a game can't be read, or an empty text
 export function unsupportedReason(game) {
-  switch (findGame(game?.number)?.sound) {
-    case 'dcs-1993':
-      return "This game has an older version of the DCS sound format, from 1993, that WPC Edit can't read.";
-    case 'before-dcs':
-      return "This game is from before the DCS sound system, which came in 1993. WPC Edit can't read its sounds yet.";
-    default:
-      return '';
-  }
+  return findGame(game?.number)?.sound === 'before-dcs'
+    ? "This game is from before the DCS sound system, which came in 1993. WPC Edit can't read its sounds yet."
+    : '';
 }
 
 // What is known about a set of files, for the view. The files are in the
@@ -147,16 +137,14 @@ export function planSoundFiles({ existing = [], incoming, game, near = null }) {
   }
 
   const { games, others } = DCSExplorer.identify(added.map(({ bytes }) => bytes));
-  const supported = games.filter(({ isSupported }) => isSupported);
   const known = added.map(({ bytes }) => findKnownRom(bytes));
-  const unsupported = known.find((rom) => rom && rom.game.sound !== 'dcs')?.game;
-  if (supported.length === 0 && (games.length > 0 || unsupported)) {
-    const name = unsupported ? ` for ${unsupported.name}` : '';
-    return { error: `These sound ROMs${name} ${unsupportedTexts[unsupported?.sound ?? 'dcs-1993']}` };
+  const unsupported = known.find((rom) => rom?.game.sound === 'before-dcs')?.game;
+  if (games.length === 0 && unsupported) {
+    return { error: `These sound ROMs for ${unsupported.name} are from before the DCS sound system, and WPC Edit can't read them yet.` };
   }
-  const versions = chooseVersions(supported, { added, game, near });
+  const versions = chooseVersions(games, { added, game, near });
   if (versions.length > 1) {
-    const firstFiles = supported.map(({ files }) => added[files[0].inputIndex]);
+    const firstFiles = games.map(({ files }) => added[files[0].inputIndex]);
     return {
       choices: versions.map((version) => {
         const first = added[version.files[0].inputIndex];
@@ -169,7 +157,7 @@ export function planSoundFiles({ existing = [], incoming, game, near = null }) {
   // The new files go before the old ones, so that they are used if both fit
   const first = versions.length > 0 ? added[versions[0].files[0].inputIndex] : null;
   const notFirst = others.map(({ inputIndex }) => added[inputIndex]);
-  const fromVersions = supported.flatMap(({ files }) => files.slice(1).map(({ inputIndex }) => added[inputIndex]));
+  const fromVersions = games.flatMap(({ files }) => files.slice(1).map(({ inputIndex }) => added[inputIndex]));
   const before = describeFiles(existing);
   const kept = first ? before.files.filter(({ chip }) => chip !== FIRST_CHIP) : before.files;
   const all = [...(first ? [first] : []), ...new Set([...notFirst, ...fromVersions]), ...kept.map(({ path, bytes }) => ({ path, bytes }))];

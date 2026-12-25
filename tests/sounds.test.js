@@ -40,7 +40,7 @@ describe('the list of known sound ROMs', () => {
     expect(findGame('50059').name).toBe('Medieval Madness');
     expect(findGame(null)).toBeNull();
     expect(unsupportedReason({ number: '50059' })).toBe('');
-    expect(unsupportedReason({ number: '50023' })).toMatch(/from 1993/);
+    expect(unsupportedReason({ number: '50023' })).toBe('');
     expect(unsupportedReason({ number: '50020' })).toMatch(/before the DCS sound system/);
     expect(unsupportedReason(null)).toBe('');
   });
@@ -74,8 +74,6 @@ describe('planning which sound ROMs to use', () => {
     const existing = [file('u2', u2)];
     expect(planSoundFiles({ existing, incoming: [file('copy', u2)], game }).error).toMatch(/already loaded/);
     expect(planSoundFiles({ existing, incoming: [file('x', new Uint8Array(0x20000))], game }).error).toMatch(/doesn't recognize this file/);
-    const from1993 = makeSoundRoms({ from1993: true });
-    expect(planSoundFiles({ incoming: [file('u2', from1993.u2)], game }).error).toMatch(/from 1993/);
   });
 
   it('tells which files are replaced by another version', () => {
