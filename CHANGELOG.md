@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
 ### Added
 - A Sounds view, for games with DCS sound from 1994 and later. It lists every sound that the game plays, with its length, and plays one at a time when you press Play.
 - The sound ROMs can come in the same zip file as the game, or be added in the Sounds view: all at once or a few at a time, as ROM files or zip files. The view shows which ones are missing, and asks before it uses sound ROMs for another game or replaces some with another version. They are kept in the browser until the game is unloaded. Files are recognized by their contents, so they can have any name.
@@ -194,7 +196,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/permartinson/wpcedit/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/permartinson/wpcedit/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/permartinson/wpcedit/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/permartinson/wpcedit/compare/v0.7.1...v0.8.0
