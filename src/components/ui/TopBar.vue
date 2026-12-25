@@ -3,7 +3,7 @@
     <div class="spacer back"><MinimalButton v-if="showBackButton" @click="goHome" size="large"><LargeIcon type="left"></LargeIcon>Back</MinimalButton></div>
     <div class="spacer title"><h1 class="bar-title" tabindex="-1" ref="heading">{{ title }}</h1></div>
     <div class="spacer save">
-      <SaveSection :romIsLoaded="romIsLoaded" :romIsAltered="romIsAltered" :fileName="fileName" :gameName="gameName" @save="download" @unload="unload">
+      <SaveSection :romIsLoaded="romIsLoaded" :hasChanges="hasChanges" :fileName="fileName" :gameName="gameName" @save="download" @unload="unload">
       </SaveSection>
     </div>
       <SaveRomDialog :show="showSaveDialog" @close="showSaveDialog = false"></SaveRomDialog>
@@ -51,6 +51,9 @@ export default {
     computed: {
       gameName() {
         return this.game?.name?.trim();
+      },
+      hasChanges() {
+        return this.romIsAltered || this.soundChangeCount > 0;
       }
     },
     watch: {
@@ -80,7 +83,7 @@ export default {
         this.$router.push('/wpcedit');
       },
       download() {
-        // Asks what to do with the checksum first
+        // Tells what is saved, and asks what to do with the checksum first
         this.showSaveDialog = true;
       },
       cancel() {
@@ -100,7 +103,7 @@ export default {
         }
       },
       unload() {
-        if((this.romIsAltered || this.soundChangeCount > 0) && this.warnings.unload < 1) {
+        if(this.hasChanges && this.warnings.unload < 1) {
           this.showAlert = true;
         } else {
           this.continueUnload();

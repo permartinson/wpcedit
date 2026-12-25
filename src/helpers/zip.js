@@ -154,6 +154,21 @@ const uint32 = littleEndian(4);
 const VERSION = 20; // the version of the format that a program needs
 const UTF8_NAMES = 0x800; // a bit in the flags
 
+// Files from different folders can have the same name, and would replace each
+// other when the zip is unpacked: the second "u2.rom" becomes "u2 (2).rom".
+export function withUniqueNames(files) {
+  const taken = new Set();
+  return files.map((file) => {
+    const [, base, extension] = file.name.match(/^(.*?)(\.[^.]*)?$/);
+    let name = file.name;
+    for (let number = 2; taken.has(name.toLowerCase()); number++) {
+      name = `${base} (${number})${extension ?? ''}`;
+    }
+    taken.add(name.toLowerCase());
+    return { ...file, name };
+  });
+}
+
 // Makes a zip of [{ name, bytes }], as a list of parts for a Blob. The files
 // are not packed: that takes long, and makes sounds only a little smaller.
 export function writeZip(files) {

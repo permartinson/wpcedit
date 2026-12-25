@@ -473,15 +473,15 @@ test('sounds can be replaced, undone and saved with the keyboard only', async ({
   await expect(page.getByText('1 change', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Sounds \(/ }).focus();
-  await tabTo(page, 'Save sound ROMs');
+  await tabTo(page, 'Save ROM', { key: 'Shift+Tab' });
   await page.keyboard.press('Enter');
   await tabTo(page, 'Save');
   const saved = page.waitForEvent('download');
   await page.keyboard.press('Enter');
   expect((await saved).suggestedFilename()).toBe('u3.rom');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save sound ROMs' }).focus();
-  await tabTo(page, 'Undo', { key: 'Shift+Tab' });
+  expect(await focusedName(page)).toBe('Save ROM');
+  await tabTo(page, 'Undo');
   await page.keyboard.press('Enter');
   await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
 });

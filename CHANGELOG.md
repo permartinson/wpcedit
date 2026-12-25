@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Sounds view opens the three games from 1993 too: Star Trek: The Next Generation, Indiana Jones and Judge Dredd. Their sounds and tracks can be played and exported, and their tracks can be edited. Their sounds can't be replaced yet, so "Import sounds" and "Replace" aren't shown for them. Only Star Trek has been tried with all its sound ROMs.
 
 ### Changed
+- "Save ROM" at the top saves everything that has changed, both the game ROM and the sound ROMs, and is shown in every view. If several files have changed they are saved in one zip file.
 - Updated the DCSExplorer.js library from 0.5.0 to 0.6.0, which reads the sound format from 1993.
+
+### Removed
+- "Save sound ROMs" in the Sounds view. "Save ROM" does the same.
 
 ## [0.13.0] - 2026-12-25
 

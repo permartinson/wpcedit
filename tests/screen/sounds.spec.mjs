@@ -197,7 +197,7 @@ test.describe('sounds', () => {
     await page.reload();
     await openSounds(page);
     await expect(page.getByText('1 change', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
     const saved = await download(page, 'Save');
     expect(saved.name).toBe('u3.rom');
     expect(saved.bytes).toHaveLength(roomy.u3.length);
@@ -205,7 +205,7 @@ test.describe('sounds', () => {
 
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save sound ROMs' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save ROM', exact: true })).toHaveCount(0);
   });
 
   test('have tracks that are edited, listened to, undone and saved', async ({ page }) => {
@@ -258,12 +258,37 @@ test.describe('sounds', () => {
     await page.reload();
     await openSounds(page);
     await expect(page.getByText('1 change', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
     const saved = await download(page, 'Save');
     expect(saved.name).toBe('u2.rom');
     expect(DCSExplorer.load([saved.bytes, u3]).tracks.steps(0)[0].sound).toBe(0);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByRole('heading', { name: 'Track 0000', exact: true })).toBeVisible();
+  });
+
+  test('are saved in a zip file together with a changed game ROM', async ({ page }) => {
+    await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', u2), upload('u3.rom', u3));
+    await page.getByRole('button', { name: 'Edit track 0001' }).click();
+    const track = page.getByRole('dialog', { name: 'Edit track 0001' });
+    await track.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).fill('0.2');
+    await track.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).press('Enter');
+    await track.getByRole('button', { name: 'Change track' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Save ROM' });
+    await expect(dialog).toContainText('The changes are in u2.rom.');
+    await expect(dialog.getByRole('checkbox', { name: 'Update checksum' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.locator('.navigation').getByText('Checksum and metadata').click();
+    await page.getByRole('button', { name: 'Disable checksum' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
+    await expect(dialog).toContainText('The changes are in the game ROM and u2.rom, which are saved in one zip file.');
+    const saved = await download(page, 'Save');
+    expect(saved.name).toMatch(/_\d{12}\.zip$/);
+    const files = await readZip(saved.bytes, () => true);
+    expect(files.map(({ name }) => name)).toEqual([expect.stringMatching(/_cs[0-9A-F]{4}\.rom$/), 'u2.rom']);
+    expect(DCSExplorer.load([files[1].bytes, u3]).tracks.steps(1)[0].frame).toBe(26);
   });
 
   test('are replaced by the names of the files, and warn when they would be lost', async ({ page }) => {

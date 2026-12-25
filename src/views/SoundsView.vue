@@ -32,7 +32,6 @@
                             <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
                             <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
                             <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
-                            <StandardButton v-if="changeCount > 0" size="small" type="primary" @click="isSaving = true">Save sound ROMs</StandardButton>
                             <input ref="importFiles" class="visually-hidden" type="file" accept="audio/*,.wav,.mp3" :multiple="importTo === null" tabindex="-1" aria-hidden="true" @change="importChosen">
                         </div>
                         <div class="search">
@@ -49,14 +48,6 @@
 
         <ImportSoundsDialog :request="importing" :sounds="sounds ?? []" @close="importing = null" @replaced="soundsReplaced"></ImportSoundsDialog>
         <EditTrackDialog :track="editing" :sounds="sounds ?? []" @close="editing = null" @changed="trackChanged"></EditTrackDialog>
-        <AlertDialog :show="isSaving" title="Save sound ROMs" @cancel="isSaving = false">
-            <p class="body-sm">{{ savingText }}</p>
-            <p class="body-sm">You run the saved ROMs in your game at your own risk. Test them carefully in an emulator, such as PinMAME, before you put them in a machine.</p>
-            <div class="alert-footer">
-                <StandardButton type="primary" @click="saveSoundRoms" data-autofocus>Save</StandardButton>
-                <StandardButton @click="isSaving = false">Cancel</StandardButton>
-            </div>
-        </AlertDialog>
         <AlertDialog :show="isLeaving" title="Replace sound ROMs?" @cancel="isLeaving = false">
             <p class="body-sm">You have changed the sounds or tracks. The changes are lost if you haven't saved them.</p>
             <div class="alert-footer">
@@ -148,7 +139,6 @@
           importing: null,
           // The track that is edited, or null
           editing: null,
-          isSaving: false,
           // Asks before other sound ROMs are loaded, when there are changes
           isLeaving: false,
           // What just happened, for the status text
@@ -222,15 +212,6 @@
             replaced.length > 0 && `${listText(replaced)} ${replaced.length === 1 ? 'is' : 'are'} already loaded, in another version. The new ${replaced.length === 1 ? 'file replaces it' : 'files replace them'}.`
           ].filter(Boolean);
         },
-        savingText() {
-          const names = this.isSaving ? SoundStore.changedFiles().map(({ name }) => name) : [];
-          if (names.length === 0) {
-            return 'The sounds are the same as when they were loaded.';
-          }
-          return names.length === 1
-            ? `The changes are in ${names[0]}. The other sound ROMs stay as they are.`
-            : `The changes are in ${listText(names)}, which are saved in a zip file. Other sound ROMs stay as they are.`;
-        },
         kinds() {
           return [
             { key: 'tracks', name: 'Tracks', count: this.tracks.length },
@@ -303,15 +284,6 @@
         revertAll() {
           SoundStore.revertAll();
           this.done = 'All changes are undone.';
-        },
-        saveSoundRoms() {
-          this.isSaving = false;
-          const files = SoundStore.changedFiles();
-          if (files.length === 1) {
-            saveDataAsFile(files[0].bytes, files[0].name, 'application/octet-stream');
-          } else if (files.length > 1) {
-            this.saveZip(files, 'sound-roms');
-          }
         },
         async addFiles(files) {
           let result;

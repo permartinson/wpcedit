@@ -6,6 +6,7 @@ import { set, get } from "./idb.js";
 import { useSoundStore } from "./soundStore.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
+import { withUniqueNames, writeZip } from "../helpers/zip.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
 import { gameChangeSteps, readGame } from "../helpers/game.js";
 import { readAdjustments } from "../helpers/adjustments.js";
@@ -1561,22 +1562,31 @@ export const useMainStore = defineStore('mainStore', {
             const bmp = writeBmp(Array.from(mirrored),1,width,height);
             return bmp;
         },
-        // Saves the ROM as a file, with the checksum action ('update',
-        // 'disable' or 'leave') done on a copy, so that the working copy is
-        // never changed by it.
+        // Saves the ROMs that have changed: the game ROM, the sound ROMs or
+        // both. One is saved as it is, and several in a zip file. Without
+        // changes the game ROM is saved. The checksum action ('update',
+        // 'disable' or 'leave') is for the game ROM, and is done on a copy,
+        // so that the working copy is never changed by it.
         downloadRom(action = this.suggestedChecksumAction()) {
             if (!rom) {
                 return;
             }
-            const { copy } = withChecksum(action);
+            const soundFiles = useSoundStore().changedFiles();
             const nameWithoutExtension = this.fileName.replace(/\.[^/.]+$/, "");
-            const extension = "rom";
             const date = new Date();
             // quite a long file name, but it's nice to have something unique:
-            const suffix = "_"+date.getFullYear()+""+pad(date.getMonth()+1,2)+""+pad(date.getDate(),2)+""+pad(date.getHours(),2)+""+pad(date.getMinutes(),2)+"_cs"+checksumText(copy.checksum.stored);
-            const fileName = nameWithoutExtension + suffix + "." + extension;
+            const datedName = nameWithoutExtension+"_"+date.getFullYear()+""+pad(date.getMonth()+1,2)+""+pad(date.getDate(),2)+""+pad(date.getHours(),2)+""+pad(date.getMinutes(),2);
+            const files = [...soundFiles];
+            if (this.romIsAltered || soundFiles.length === 0) {
+                const { copy } = withChecksum(action);
+                files.unshift({ name: `${datedName}_cs${checksumText(copy.checksum.stored)}.rom`, bytes: copy.toBytes() });
+            }
 
-            saveDataAsFile(copy.toBytes(),fileName,'application/octet-stream');
+            if (files.length === 1) {
+                saveDataAsFile(files[0].bytes,files[0].name,'application/octet-stream');
+            } else {
+                saveDataAsFile(new Blob(writeZip(withUniqueNames(files))),`${datedName}.zip`,'application/zip');
+            }
         }
     },
     persist: {

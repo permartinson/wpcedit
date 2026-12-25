@@ -385,7 +385,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'sounds, edit track dialog with a change');
     await track.getByRole('button', { name: 'Change track' }).click();
     await check(page, 'sounds, list with a changed track');
-    await page.getByRole('button', { name: 'Save sound ROMs' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await check(page, 'sounds, save dialog');
     await page.keyboard.press('Escape');

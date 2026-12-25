@@ -1,6 +1,6 @@
 <template>
     <div class="save-section">
-        <StandardButton v-if="romIsAltered" @click="this.$emit('save');" size="small" type="primary">Save ROM</StandardButton>
+        <StandardButton v-if="hasChanges" @click="this.$emit('save');" size="small" type="primary">Save ROM</StandardButton>
         <StandardButton v-if="romIsLoaded" @click="this.$emit('unload');" size="small" class="unload">Unload ROM</StandardButton>
         <div class="filename">
           <p class="label game-name" v-if="romIsLoaded && gameName" :title="gameName">{{ gameName }}</p>
@@ -22,7 +22,8 @@
       // The name in the game's service menu, if it can be found
       gameName: String,
       romIsLoaded: Boolean,
-      romIsAltered: Boolean
+      // To the game ROM, the sounds or both
+      hasChanges: Boolean
     }
   }
   

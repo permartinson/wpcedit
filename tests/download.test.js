@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { WPCEdit } from 'wpcedit';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { saveDataAsFile } from '../src/helpers/export.js';
+import { withUniqueNames } from '../src/helpers/zip.js';
 import { romFiles, readRom } from './romFiles.js';
 
 vi.mock('../src/stores/idb.js', () => ({ get: async () => undefined, set: async () => {} }));
@@ -42,4 +43,10 @@ it.skipIf(romFiles.length === 0)('names the downloaded ROM after the file, the t
   const [disabled, disabledName] = saveDataAsFile.mock.calls[1];
   const stored = WPCEdit.load(disabled).checksum.stored.toString(16).padStart(4, '0').toUpperCase();
   expect(disabledName).toMatch(new RegExp(`_cs${stored}\\.rom$`));
+});
+
+it('gives files with the same name in a zip different names', () => {
+  const names = ['u2.rom', 'U2.rom', 'u3.rom', 'u2 (2).rom', 'S2', 'S2'];
+  expect(withUniqueNames(names.map((name) => ({ name }))).map(({ name }) => name))
+    .toEqual(['u2.rom', 'U2 (2).rom', 'u3.rom', 'u2 (2) (2).rom', 'S2', 'S2 (2)']);
 });
