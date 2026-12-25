@@ -114,7 +114,7 @@ async function backToHome(page) {
 
 test('home without a ROM', async ({ page }) => {
   const errors = await openApp(page);
-  await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+  await expect(page.getByText('Drop a WPC Pinball game ROM file or a zip file here')).toBeVisible();
   await expect(page.locator('.bar-title')).toHaveText('Load ROM');
   expect(errors).toEqual([]);
 });

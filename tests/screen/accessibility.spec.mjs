@@ -20,6 +20,7 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
 import { changedImageFile } from './asepriteFile.mjs';
+import { makeZip } from '../makeZip.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -34,6 +35,7 @@ const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // The axe rules that are known to fail, per view. Keep it empty.
 const knownViolations = {
   'home without a ROM': [],
+  'choose game dialog': [],
   'disclaimer': [],
   'home with a ROM': [],
   'full frame list': [],
@@ -113,8 +115,18 @@ test.describe('every view passes axe, apart from the known problems', () => {
 
   test('home and disclaimer', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+    await expect(page.getByText('Drop a WPC Pinball game ROM file or a zip file here')).toBeVisible();
     await check(page, 'home without a ROM');
+
+    // Two versions of the game, that differ in one byte
+    const bytes = new Uint8Array(readFileSync(join(romFolder, romName)));
+    const other = bytes.slice();
+    other[other.length - 1] ^= 1;
+    const zip = makeZip([{ name: 'a/game.rom', bytes }, { name: 'b/game.rom', bytes: other }]);
+    await page.setInputFiles('input[type=file]', { name: 'game.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) });
+    await expect(page.getByRole('dialog', { name: 'Choose a game ROM' })).toBeVisible();
+    await check(page, 'choose game dialog');
+    await page.keyboard.press('Escape');
 
     await page.setInputFiles('input[type=file]', join(romFolder, romName));
     await expect(page.getByRole('button', { name: 'I understand and agree' })).toBeVisible();
@@ -142,7 +154,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
 
   test('error dialog', async ({ page }) => {
     await page.goto('./');
-    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+    await expect(page.getByText('Drop a WPC Pinball game ROM file or a zip file here')).toBeVisible();
     // A file that is not a WPC ROM gives an error
     await page.setInputFiles('input[type=file]', {
       name: 'not-a-rom.rom',
@@ -299,7 +311,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await expect(page.getByText('You have made modifications to this ROM.')).toBeVisible();
     await check(page, 'unload warning');
     await page.locator('.alert-container').getByRole('button', { name: 'Unload ROM' }).click();
-    await expect(page.getByText('Drop a WPC Pinball game ROM file here')).toBeVisible();
+    await expect(page.getByText('Drop a WPC Pinball game ROM file or a zip file here')).toBeVisible();
   });
 });
 

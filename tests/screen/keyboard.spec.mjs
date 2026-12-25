@@ -72,7 +72,7 @@ for (const [id, game] of Object.entries(games)) {
     // 1. The file field on the home view
     await page.goto('./');
     await expect(page).toHaveTitle('Load ROM – WPC Edit');
-    await tabTo(page, 'Choose a WPC Pinball game ROM file');
+    await tabTo(page, 'Choose WPC Pinball game ROM files or zip files');
     await page.locator('input[type=file]').setInputFiles(join(romFolder, romName));
 
     // 2. The disclaimer: focus is inside it, Esc does not close it

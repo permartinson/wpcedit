@@ -7,6 +7,8 @@ The app is configured as a PWA, which means it may be used as a desktop app if t
 
 This is an updated version of Garrett Lee's original WPC Edit software, now built as a web app instead of the original Windows-only app. The user interface has been completely revised and now offers a complete overview of the DMD graphics. The user does no longer have to step through all frames to get to a specific one. The app also includes a checksum editor, and a list of the game's strings (texts) in every language, with search, export and import as JSON. Images and sprite tables can be exported as Aseprite files, changed in Aseprite and imported again ("Import Aseprite file" above the full frame list and the sprite list). As for strings, the app first shows what the import will do, and the whole import is one change.
 
+A ROM can be opened as it is, or in a zip file. If there are several games or versions among the files, you choose one of them. Old zip files, packed with the method "implode", work too. Everything is unpacked in the browser, and nothing is sent anywhere.
+
 The strings can be edited. A text that fits is written where it is; a longer text is written in free space in the same part of the ROM, which the WPCEdit.js library marks so that it is known again when the saved ROM is loaded. Every change can be undone, and the changes are kept in the browser until the ROM is unloaded. A changed text file can be imported again: the app first shows what the import will do, and the whole import is one change. When the ROM is saved, you choose whether the checksum is updated (suggested), disabled or left as it is.
 
 The Highscores view shows the highscores that the game starts with, and they can be changed. The game keeps its highscores in its own memory, so new ones show only after a factory reset, which also resets the game's settings. Under Checksum and metadata you can change the name and version that the game shows in its service menu.
@@ -45,7 +47,7 @@ npm run preview  # serve the built app
 
 To run `npm run check` with your ROM files before every push, turn on the git hook in `.githooks/` once with `npm run hooks:on`. Turn it off again with `npm run hooks:off`.
 
-ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing.
+ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing. Zip files in the folder `zips` inside that folder are used to test the unpacking.
 
 ## Accessibility
 

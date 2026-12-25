@@ -3,13 +3,13 @@
         <div class="decoration up"></div>
         <div class="drop-container">
             <div class="file-drop">
-                <div class="label">Drop a WPC Pinball game ROM file here</div>
+                <div class="label">{{ label }}</div>
                 <div class="symbol">
                     <div class="arrow"></div>
                     <div class="plate"></div>
                 </div>
             </div>
-            <input type="file" ref="romfile" @change="loaded" title="" aria-label="Choose a WPC Pinball game ROM file" />
+            <input type="file" multiple ref="files" @change="chosen" title="" :aria-label="inputLabel" />
         </div>
         <div class="decoration down"></div>
     </div>
@@ -19,13 +19,23 @@
 export default {
   name: 'FileDrop',
   props: {
+    // The text in the area, and the name of the file field for screen readers
+    label: String,
+    inputLabel: String
   },
+  emits: ['chosen'],
   methods: {
-    loaded() {
-        const file = this.$refs.romfile.files[0];
-        this.$emit('loaded',file);
+    // Emits an array of the files, in one drop or from the file dialog
+    chosen() {
+        const field = this.$refs.files;
+        const files = [...field.files];
+        // Makes it possible to choose the same files again
+        field.value = '';
+        if(files.length > 0) {
+            this.$emit('chosen',files);
         }
     }
+  }
 }
 </script>
 

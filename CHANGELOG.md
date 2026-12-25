@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Zip files can be opened without unpacking them first, also old ones packed with the method "implode", which many zip files with ROMs use. Everything is unpacked in the browser, and the game keeps the file name it has in the zip.
+- Several files can be chosen at once. The game ROM is found among them, and if there is more than one, for example several versions of a game, you choose which to open.
+
+### Changed
+- A file that isn't a game ROM, such as a sound ROM, gives a message that says so.
+
 ## [0.8.1] - 2026-12-24
 
 ### Added
