@@ -9,6 +9,7 @@ import SpritesView from './views/SpritesView.vue';
 import StringsView from './views/StringsView.vue';
 import HighscoresView from './views/HighscoresView.vue';
 import AdjustmentsView from './views/AdjustmentsView.vue';
+import SoundsView from './views/SoundsView.vue';
 import ChecksumView from './views/ChecksumView.vue';
 import SettingsView from './views/SettingsView.vue';
 import './registerServiceWorker'
@@ -37,6 +38,10 @@ const routes = [
     {
         path: '/wpcedit/adjustments',
         component: AdjustmentsView
+    },
+    {
+        path: '/wpcedit/sounds',
+        component: SoundsView
     },
     {
         path: '/wpcedit/checksum',

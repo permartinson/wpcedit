@@ -1,19 +1,19 @@
 <template>
-    <BaseModal :show="show" labelledBy="choose-game-title" @close="$emit('close')">
+    <BaseModal :show="show" labelledBy="choose-rom-title" @close="$emit('close')">
         <ModalHeader
             :stepBtns="false"
             :closeBtn="true"
-            title="Choose a game ROM"
-            titleId="choose-game-title"
+            :title="title"
+            titleId="choose-rom-title"
             @close="$emit('close')">
         </ModalHeader>
         <div class="modal-body">
-            <p class="body-sm">There is more than one game ROM here. Which one do you want to open?</p>
-            <ul class="games">
-                <li v-for="(game, index) in games" :key="game.path">
-                    <button type="button" class="game" :data-autofocus="index === 0 ? '' : null" @click="$emit('choose', game)">
-                        <span class="label-md">{{ title(game) }}</span>
-                        <span class="label-sm path">{{ game.path }}</span>
+            <p class="body-sm">{{ text }}</p>
+            <ul class="choices">
+                <li v-for="(choice, index) in choices" :key="choice.path">
+                    <button type="button" class="choice" :data-autofocus="index === 0 ? '' : null" @click="$emit('choose', choice)">
+                        <span class="label-md">{{ label(choice) }}</span>
+                        <span class="label-sm path">{{ choice.path }}</span>
                     </button>
                 </li>
             </ul>
@@ -30,9 +30,9 @@ import ModalHeader from './ModalHeader.vue';
 import ModalFooter from './ModalFooter.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 
-// Shown when the chosen files have several games, or versions of a game
+// Shown when the chosen files have several versions of a game, or of its sound
 export default {
-    name: 'ChooseGameDialog',
+    name: 'ChooseRomDialog',
     components: {
         BaseModal,
         ModalHeader,
@@ -40,17 +40,20 @@ export default {
         StandardButton
     },
     props: {
-        // As from findGames() in helpers/romFiles.js, or empty when the window is closed
-        games: Array
+        title: String,
+        text: String,
+        // [{ path, name, version }], or empty when the window is closed. The
+        // version is optional.
+        choices: Array
     },
     emits: ['choose', 'close'],
     computed: {
         show() {
-            return this.games.length > 0;
+            return this.choices.length > 0;
         }
     },
     methods: {
-        title({ name, version }) {
+        label({ name, version }) {
             return [name || 'Unknown game', version && `version ${version}`].filter(Boolean).join(', ');
         }
     }
@@ -61,12 +64,12 @@ export default {
 .modal-body {
     padding: 0 var(--space-md) var(--space-md);
 }
-.games {
+.choices {
     margin: 0;
     padding: 0;
     list-style: none;
 }
-.game {
+.choice {
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
@@ -80,7 +83,7 @@ export default {
     border-radius: var(--radius-sm);
     cursor: pointer;
 }
-.game:hover {
+.choice:hover {
     background: var(--grey5);
 }
 .path {

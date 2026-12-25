@@ -3,6 +3,7 @@ import { toRaw } from 'vue';
 import { WPCEdit, DmdImage } from 'wpcedit';
 import { useStorage } from '@vueuse/core';
 import { set, get } from "./idb.js";
+import { useSoundStore } from "./soundStore.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
@@ -735,6 +736,7 @@ export const useMainStore = defineStore('mainStore', {
             if (value != null) {
                 const edits = await get('romEdits');
                 this.loadRom(value, cachedFileName, edits ?? null);
+                await useSoundStore().restore();
             }
         },
         // Loads a ROM. `edits` ({ changes, checksumChoice }) are made again
@@ -1040,6 +1042,7 @@ export const useMainStore = defineStore('mainStore', {
             return { now: infoOf(rom), before: infoOf(originalRom) };
         },
         unloadRom() {
+            useSoundStore().clear();
             rom = null;
             pointerByKey = new Map();
             keyByPointer = new Map();

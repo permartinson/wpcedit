@@ -15,6 +15,8 @@ The Highscores view shows the highscores that the game starts with, and they can
 
 The Game adjustments view lists the adjustments in the game's service menu: the feature adjustments, which are the game's own, and the standard ones that all games have. It shows their factory values and which values they can have, and has a search. They can't be changed. Some default values depend on the country that the machine is set up for, and are marked.
 
+The Sounds view lists, plays and exports the sounds of games with DCS sound from 1994 and later. The sounds are in ROMs of their own: open them together with the game ROM, or add them in the view. Sounds are exported as WAV files, one by one or all of them in a zip file with a list. The sounds have no names in the ROM, only addresses, so the view also shows the tracks: which sounds the game plays together, with intro and loop. The sounds can't be changed. The games from 1993, such as Indiana Jones and Star Trek: The Next Generation, have an older version of the format that can't be read, and neither can the sounds of the games before them.
+
 ## Disclaimer
 
 WPC Edit is an independent project. It is not affiliated with, endorsed by or sponsored by the copyright or trademark holders of the games. Names of games and companies are only used to describe what the software works with, and trademarks belong to their respective owners.
@@ -47,7 +49,7 @@ npm run preview  # serve the built app
 
 To run `npm run check` with your ROM files before every push, turn on the git hook in `.githooks/` once with `npm run hooks:on`. Turn it off again with `npm run hooks:off`.
 
-ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing. Zip files in the folder `zips` inside that folder are used to test the unpacking.
+ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing. Zip files in the folder `zips` inside that folder are used to test the unpacking and the sound ROMs. The other tests of the sounds use a small made-up game (`tests/makeSoundRoms.mjs`).
 
 ## Accessibility
 
@@ -76,3 +78,8 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 ## WPCEdit.js
 
 - This project is built upon my Javascript library WPCEdit.js, which is port of the original WPC Edit app. The repository for the library is here: https://github.com/permartinson/wpcedit.js
+
+## DCSExplorer.js
+
+- The sounds are read with my library [DCSExplorer.js](https://github.com/permartinson/dcsexplorer.js), a port of the decoder in [DCSExplorer](https://github.com/mjrgh/DCSExplorer) by Michael J Roberts. It has a license of its own (BSD 3-Clause), which the app shows in Settings.
+- `src/helpers/soundRomList.js` has the checksums of the sound ROMs of all WPC games, so that the app knows which game a file is for. They come from the list of games in [PinMAME](https://github.com/vpinball/pinmame).

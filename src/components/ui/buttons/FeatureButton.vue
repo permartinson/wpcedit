@@ -84,6 +84,9 @@ export default {
 .adjustments {
     background-image: var(--icon-adjustments);
 }
+.sounds {
+    background-image: var(--icon-sounds);
+}
 .settings {
     background-image: var(--icon-settings);
 }

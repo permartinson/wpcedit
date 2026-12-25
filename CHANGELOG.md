@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Sounds view, for games with DCS sound from 1994 and later. It lists every sound that the game plays, with its length, and plays one at a time when you press Play.
+- The sound ROMs can come in the same zip file as the game, or be added in the Sounds view: all at once or a few at a time, as ROM files or zip files. The view shows which ones are missing, and asks before it uses sound ROMs for another game or replaces some with another version. They are kept in the browser until the game is unloaded. Files are recognized by their contents, so they can have any name.
+- The tracks, which tell how the game puts its sounds together: which sounds each track plays, and its intro and loop.
+- Sounds are exported as WAV files, one at a time, all sounds of a track, or all sounds of the game as a zip file with a list. A sound that repeats has loop points. The list of tracks can be exported as text.
+- The license of the DCSExplorer.js library, in Settings under "About WPC Edit".
+
 ## [0.9.0] - 2026-12-25
 
 ### Added
@@ -189,6 +196,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.9.0...HEAD
 [0.9.0]: https://github.com/permartinson/wpcedit/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/permartinson/wpcedit/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/permartinson/wpcedit/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/permartinson/wpcedit/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/permartinson/wpcedit/compare/v0.6.0...v0.7.0

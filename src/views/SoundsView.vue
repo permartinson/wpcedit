@@ -1,0 +1,342 @@
+<template>
+    <div class="scroll-area">
+        <div class="main-container">
+            <div class="content-wrapper sounds">
+                <p v-if="reason" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ reason }}</span></p>
+                <template v-else>
+                    <p v-if="message" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ message }}</span></p>
+                    <p v-if="error" class="body-sm notice" role="alert"><LargeIcon type="warning"></LargeIcon><span>The sounds can't be read: {{ error }}</span></p>
+                    <SoundRomLoader v-if="!isReady && !error" :files="files" :missing="missing" :needsFirst="needsFirst" @chosen="addFiles"></SoundRomLoader>
+
+                    <div v-if="files.length > 0" class="about">
+                        <p v-if="checkText" class="body-sm">{{ checkText }}</p>
+                        <p v-if="damagedText" class="body-sm">{{ damagedText }}</p>
+                        <StandardButton size="small" @click="replaceFiles">Replace sound ROMs</StandardButton>
+                    </div>
+
+                    <p v-if="isReady && sounds === null" class="label-md" role="status">Reading the sounds…</p>
+                    <template v-if="isReady && sounds !== null">
+                        <p class="body-sm">The ROM has no names for the sounds, only addresses. The game plays them through tracks: a track plays one or more sounds, and music often has an intro and a part that repeats.</p>
+                        <div class="tools">
+                            <div class="kinds" role="group" aria-label="Show">
+                                <StandardButton v-for="kind in kinds" :key="kind.key" size="small" :type="shown === kind.key ? 'primary' : ''" :aria-pressed="shown === kind.key" @click="shown = kind.key">{{ kind.name }} ({{ kind.count }})</StandardButton>
+                            </div>
+                            <div class="exports">
+                                <StandardButton size="small" :disabled="progress !== null" @click="exportAll">Export all sounds</StandardButton>
+                                <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
+                            </div>
+                        </div>
+                        <div class="search">
+                            <p class="label-sm">Search</p>
+                            <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
+                        </div>
+                        <p class="label-md status" role="status">{{ statusText }}</p>
+                        <SoundTable v-if="shown === 'sounds'" :sounds="foundSounds" :playing="player.playing" @toggle="toggle" @export="exportSound"></SoundTable>
+                        <TrackList v-else :tracks="foundTracks" :playing="player.playing" @toggle="toggle" @export="exportTrack"></TrackList>
+                    </template>
+                </template>
+            </div>
+        </div>
+
+        <ChooseRomDialog title="Choose a version" text="There is more than one version of the sound here. Which one do you want to use?" :choices="choices" @choose="chooseVersion" @close="choices = []"></ChooseRomDialog>
+        <AlertDialog :show="alert !== ''" title="Sound ROMs" @cancel="alert = ''">
+            <p class="body-sm">{{ alert }}</p>
+            <div class="alert-footer">
+                <StandardButton type="primary" @click="alert = ''" data-autofocus>OK</StandardButton>
+            </div>
+        </AlertDialog>
+        <AlertDialog :show="waiting !== null" title="Use these sound ROMs?" @cancel="waiting = null">
+            <p v-for="text in questions" :key="text" class="body-sm">{{ text }}</p>
+            <div class="alert-footer">
+                <StandardButton type="primary" @click="waiting = null" data-autofocus>Cancel</StandardButton>
+                <StandardButton @click="useWaiting">Use them</StandardButton>
+            </div>
+        </AlertDialog>
+    </div>
+</template>
+
+<script>
+    import StandardButton from '../components/ui/buttons/StandardButton.vue';
+    import TextInput from '../components/ui/inputs/TextInput.vue';
+    import LargeIcon from '../components/icons/LargeIcon.vue';
+    import AlertDialog from '../components/ui/modals/AlertDialog.vue';
+    import ChooseRomDialog from '../components/ui/modals/ChooseRomDialog.vue';
+    import SoundRomLoader from '../components/ui/sounds/SoundRomLoader.vue';
+    import SoundTable from '../components/ui/sounds/SoundTable.vue';
+    import TrackList from '../components/ui/sounds/TrackList.vue';
+    import store from "../stores/store.js";
+    import { markRaw } from 'vue';
+    import { storeToRefs } from 'pinia';
+    import { useMainStore } from '../stores/mainStore.js';
+    import { useSoundStore } from '../stores/soundStore.js';
+    import { readRomFiles } from '../helpers/romFiles.js';
+    import { findGame, listText, unsupportedReason } from '../helpers/soundRoms.js';
+    import { describeTrack, searchSounds, searchTracks, soundsText } from '../helpers/soundText.js';
+    import { createSoundPlayer } from '../helpers/soundPlayer.js';
+    import { saveDataAsFile } from '../helpers/export.js';
+    import { writeZip } from '../helpers/zip.js';
+
+    const MainStore = useMainStore(store);
+    const SoundStore = useSoundStore(store);
+
+    // How many sounds are decoded between the pauses in an export
+    const soundsPerPause = 10;
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The sounds of the game, from its sound ROMs. They can come with the
+    // game ROM, or be added here.
+    export default {
+      name: 'SoundsView',
+      components: {
+        StandardButton,
+        TextInput,
+        LargeIcon,
+        AlertDialog,
+        ChooseRomDialog,
+        SoundRomLoader,
+        SoundTable,
+        TrackList
+      },
+      data() {
+        return {
+          // What the store has read, or null until it is done
+          sounds: null,
+          tracks: [],
+          shown: 'sounds',
+          query: '',
+          player: createSoundPlayer(),
+          // The versions of the sound to choose from, when there are several
+          choices: [],
+          // A plan from the store that needs a yes, or null
+          waiting: null,
+          alert: '',
+          // How many sounds an export has decoded, or null
+          progress: null
+        }
+      },
+      setup() {
+        const { game, fileName } = storeToRefs(MainStore);
+        const { files, missing, needsFirst, soundName, check, isReady, error, message, revision } = storeToRefs(SoundStore);
+        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, error, message, revision };
+      },
+      beforeRouteEnter() {
+        MainStore.setViewTitle("Sounds");
+        MainStore.isAtHomeView = false;
+      },
+      beforeUnmount() {
+        this.player.stop();
+      },
+      watch: {
+        revision: {
+          immediate: true,
+          async handler() {
+            this.player.stop();
+            this.sounds = null;
+            this.query = '';
+            if (!this.isReady) {
+              return;
+            }
+            const sounds = await SoundStore.readSounds();
+            if (sounds) {
+              // They never change, and there are many
+              this.tracks = markRaw(SoundStore.readTracks().map(describeTrack));
+              this.sounds = markRaw(sounds);
+            }
+          }
+        }
+      },
+      computed: {
+        reason() {
+          return unsupportedReason(this.game);
+        },
+        gameName() {
+          return findGame(this.game?.number)?.name ?? this.game?.name?.trim() ?? 'the game';
+        },
+        checkText() {
+          const names = listText(this.files.map(({ name }) => name));
+          switch (this.check) {
+            case 'other':
+              return `These sound ROMs are for ${this.soundName}, not for ${this.gameName}: ${names}.`;
+            case 'unknown':
+              return `WPC Edit couldn't check that these sound ROMs are for ${this.gameName}: ${names}.`;
+            default:
+              return '';
+          }
+        },
+        damagedText() {
+          const damaged = this.files.filter(({ isDamaged }) => isDamaged).map(({ chip }) => chip);
+          return damaged.length === 0 ? '' : `${listText(damaged)} ${damaged.length === 1 ? 'has' : 'have'} the wrong checksum, so something in ${damaged.length === 1 ? 'it' : 'them'} is changed or damaged.`;
+        },
+        questions() {
+          if (!this.waiting) {
+            return [];
+          }
+          const { check, soundName, replaced } = this.waiting;
+          return [
+            check === 'other' && `They are for ${soundName}, but the game you have opened is ${this.gameName}.`,
+            replaced.length > 0 && `${listText(replaced)} ${replaced.length === 1 ? 'is' : 'are'} already loaded, in another version. The new ${replaced.length === 1 ? 'file replaces it' : 'files replace them'}.`
+          ].filter(Boolean);
+        },
+        kinds() {
+          return [
+            { key: 'sounds', name: 'Sounds', count: this.sounds.length },
+            { key: 'tracks', name: 'Tracks', count: this.tracks.length }
+          ];
+        },
+        isSearching() {
+          return this.query.trim() !== '';
+        },
+        foundSounds() {
+          return this.isSearching ? searchSounds(this.sounds, this.query) : this.sounds;
+        },
+        foundTracks() {
+          return this.isSearching ? searchTracks(this.tracks, this.query) : this.tracks;
+        },
+        statusText() {
+          if (this.progress !== null) {
+            return `Exporting: ${this.progress} of ${this.sounds.length} sounds`;
+          }
+          const [count, name] = this.shown === 'sounds' ? [this.foundSounds.length, 'sound'] : [this.foundTracks.length, 'track'];
+          return `${count} ${name}${count === 1 ? '' : 's'}${this.isSearching ? ' found' : ''}`;
+        }
+      },
+      methods: {
+        async addFiles(files) {
+          let result;
+          try {
+            result = await readRomFiles(files);
+          } catch (error) {
+            result = { error: `The files could not be read: ${error.message}` };
+          }
+          if (result.error) {
+            this.alert = result.error;
+          } else {
+            this.addRoms(result.roms);
+          }
+        },
+        addRoms(roms) {
+          const plan = SoundStore.plan(roms, this.game);
+          if (plan.error) {
+            this.alert = plan.error;
+          } else if (plan.choices) {
+            this.choices = markRaw(plan.choices);
+          } else if (plan.check === 'other' && this.check !== 'other' || plan.replaced.length > 0) {
+            this.waiting = markRaw(plan);
+          } else {
+            SoundStore.use(plan);
+          }
+        },
+        chooseVersion({ incoming }) {
+          this.choices = [];
+          this.addRoms(incoming);
+        },
+        useWaiting() {
+          SoundStore.use(this.waiting);
+          this.waiting = null;
+        },
+        replaceFiles() {
+          SoundStore.clear();
+          // The button is gone, so the keyboard goes on from the file field
+          this.$nextTick(() => this.$el.querySelector('input[type=file]')?.focus());
+        },
+        async toggle(index) {
+          if (this.player.playing === index) {
+            this.player.stop();
+            return;
+          }
+          const wav = SoundStore.wavOf(index);
+          try {
+            await this.player.play(index, wav);
+          } catch (error) {
+            this.alert = `The browser can't play the sound: ${error.message}`;
+          }
+        },
+        // The files have the address as their name, so that the sound can be
+        // found again
+        exportSound({ index, name }) {
+          saveDataAsFile(SoundStore.wavOf(index), `${name}.wav`, 'audio/wav');
+        },
+        nameWithoutExtension() {
+          return this.fileName.replace(/\.[^/.]+$/, "");
+        },
+        saveZip(files, suffix) {
+          const zip = new Blob(writeZip(files));
+          saveDataAsFile(zip, `${this.nameWithoutExtension()}-${suffix}.zip`, 'application/zip');
+        },
+        exportTrack({ number, name }) {
+          const track = SoundStore.readTracks().find((other) => other.number === number);
+          const sounds = this.sounds.filter(({ index }) => track.sounds.some(({ sound }) => sound === index));
+          this.saveZip([...this.wavFiles(sounds), textFile(`track-${name}.txt`, track.toText())], `track-${name}`);
+        },
+        exportTrackList() {
+          saveDataAsFile(SoundStore.tracksText(), `${this.nameWithoutExtension()}-tracks.txt`, 'text/plain');
+        },
+        // Damaged sounds are left out
+        wavFiles(sounds) {
+          return sounds
+            .map(({ index, name }) => ({ name: `${name}.wav`, bytes: SoundStore.wavOf(index) }))
+            .filter(({ bytes }) => bytes !== null);
+        },
+        async exportAll() {
+          const { sounds, revision } = this;
+          const files = [];
+          for (let start = 0; start < sounds.length; start += soundsPerPause) {
+            this.progress = start;
+            await pause();
+            if (this.revision !== revision || !this.$el?.isConnected) {
+              this.progress = null;
+              return; // other sound ROMs, or another view
+            }
+            files.push(...this.wavFiles(sounds.slice(start, start + soundsPerPause)));
+          }
+          this.progress = null;
+          files.push(textFile('sounds.txt', soundsText(sounds)), textFile('tracks.txt', SoundStore.tracksText()));
+          this.saveZip(files, 'sounds');
+        }
+      }
+    }
+
+    const textFile = (name, text) => ({ name, bytes: new TextEncoder().encode(text) });
+</script>
+
+<style scoped>
+.sounds {
+    padding-top: var(--space-md);
+}
+.notice {
+    display: flex;
+    align-items: center;
+}
+.notice .icon {
+    flex-shrink: 0;
+    margin-right: var(--space-sm);
+    background-color: var(--accent);
+}
+.about {
+    margin: var(--space-md) 0;
+}
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-sm) var(--space-md);
+}
+.kinds,
+.exports {
+    display: flex;
+    gap: var(--space-sm);
+}
+.search {
+    max-width: 44rem;
+    margin: var(--space-md) 0;
+}
+.status {
+    margin-bottom: var(--space-sm);
+}
+.alert-footer {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+}
+</style>

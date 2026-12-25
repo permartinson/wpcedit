@@ -11,6 +11,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { WPCEdit } from 'wpcedit';
+import { soundRomList } from '../../src/helpers/soundRomList.js';
+import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -327,3 +330,46 @@ for (const [id, game] of Object.entries(games)) {
     await expect(page).toHaveTitle('Load ROM – WPC Edit');
   });
 }
+
+test('sounds can be added, played and exported with the keyboard only', async ({ page }) => {
+  const romName = romFiles.find((name) => {
+    const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, name)))).game;
+    return soundRomList.find((game) => game.number === Number(number))?.sound === 'dcs';
+  });
+  test.skip(!romName, `no game with DCS sound found in ${romFolder}`);
+  const { u2, u3 } = makeSoundRoms();
+  const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', join(romFolder, romName));
+  await tabTo(page, 'I understand and agree');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('Home – WPC Edit');
+  await tabTo(page, 'Sounds');
+  await page.keyboard.press('Enter');
+  await viewHasLoaded(page, 'Sounds');
+
+  await tabTo(page, 'Choose sound ROM files or zip files');
+  await page.setInputFiles('input[type=file]', [file('u2.rom', u2), file('u3.rom', u3)]);
+  await expect(page.getByRole('status')).toHaveText('2 sounds');
+  await tabTo(page, 'Play sound 100010');
+  await page.keyboard.press('Enter');
+  expect(await focusedName(page)).toBe('Stop sound 100010');
+  await page.keyboard.press('Space');
+  expect(await focusedName(page)).toBe('Play sound 100010');
+  await tabTo(page, 'Export sound 100010 as WAV');
+  const wav = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  expect((await wav).suggestedFilename()).toBe('100010.wav');
+  await tabTo(page, 'Search', { key: 'Shift+Tab' });
+  await page.keyboard.type('0001');
+  await expect(page.getByRole('status')).toHaveText('2 sounds found');
+  await tabTo(page, 'Tracks (2)', { key: 'Shift+Tab' });
+  await page.keyboard.press('Space');
+  await tabTo(page, 'Export track 0001 as a zip file');
+
+  // The button goes away, and the file field is next
+  await tabTo(page, 'Replace sound ROMs', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('input[type=file]')).toBeFocused();
+});

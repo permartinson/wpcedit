@@ -1,5 +1,4 @@
-// Reads zip files, without dependencies. Only files that `isWanted(size)`
-// says yes to are unpacked, so that manuals and pictures take no time.
+// Reads and writes zip files, without dependencies.
 import { explode } from './explode.js';
 
 const END_RECORD = 0x06054b50;
@@ -35,7 +34,9 @@ export function isZip(bytes) {
   return start === FILE_HEADER || start === END_RECORD;
 }
 
-// Returns [{ name, bytes }], where the name has the folders in the zip.
+// Returns [{ name, bytes }], where the name has the folders in the zip. Only
+// files that `isWanted(size)` says yes to are unpacked, so that manuals and
+// pictures take no time.
 // Throws an Error, whose message continues "The zip file can't be read: ".
 export async function readZip(bytes, isWanted = () => true) {
   const files = [];
@@ -145,4 +146,44 @@ async function inflateRaw(packed, size) {
     unpacked.set(value, position);
     position += value.length;
   }
+}
+
+const littleEndian = (size) => (value) => Array.from({ length: size }, (_, i) => (value >>> (8 * i)) & 0xff);
+const uint16 = littleEndian(2);
+const uint32 = littleEndian(4);
+const VERSION = 20; // the version of the format that a program needs
+const UTF8_NAMES = 0x800; // a bit in the flags
+
+// Makes a zip of [{ name, bytes }], as a list of parts for a Blob. The files
+// are not packed: that takes long, and makes sounds only a little smaller.
+export function writeZip(files) {
+  const { date, time } = dosTime(new Date());
+  const parts = [];
+  const directory = [];
+  let position = 0;
+  for (const { name, bytes } of files) {
+    const nameBytes = new TextEncoder().encode(name);
+    const about = [
+      ...uint16(VERSION), ...uint16(UTF8_NAMES), ...uint16(METHOD.stored), ...uint16(time), ...uint16(date),
+      ...uint32(crc32(bytes)), ...uint32(bytes.length), ...uint32(bytes.length),
+      ...uint16(nameBytes.length), ...uint16(0),
+    ];
+    const header = Uint8Array.from([...uint32(FILE_HEADER), ...about, ...nameBytes]);
+    parts.push(header, bytes);
+    directory.push(...uint32(DIRECTORY_ENTRY), ...uint16(VERSION), ...about, ...Array(10).fill(0), ...uint32(position), ...nameBytes);
+    position += header.length + bytes.length;
+  }
+  const count = uint16(files.length);
+  parts.push(Uint8Array.from([
+    ...directory,
+    ...uint32(END_RECORD), ...uint32(0), ...count, ...count, ...uint32(directory.length), ...uint32(position), ...uint16(0),
+  ]));
+  return parts;
+}
+
+function dosTime(now) {
+  return {
+    date: ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate(),
+    time: (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1),
+  };
 }

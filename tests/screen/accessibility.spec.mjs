@@ -19,8 +19,10 @@ import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
+import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { changedImageFile } from './asepriteFile.mjs';
 import { makeZip } from '../makeZip.mjs';
+import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -58,7 +60,15 @@ const knownViolations = {
   'checksum and metadata': [],
   'checksum and metadata, changed': [],
   'edit name and version dialog': [],
+  'sounds without files': [],
+  'sounds, some files are missing': [],
+  'sounds, choose version dialog': [],
+  'sounds, list': [],
+  'sounds, tracks': [],
+  'sounds, question dialog': [],
+  'sounds, message dialog': [],
   'settings': [],
+  'settings, license': [],
   'save dialog': [],
   'save dialog, checksum off': [],
   'unload warning': [],
@@ -288,10 +298,47 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'adjustments, search and open list');
   });
 
+  test('sounds and their dialogs', async ({ page }) => {
+    const { number } = WPCEdit.load(new Uint8Array(readFileSync(join(romFolder, romName)))).game;
+    const { sound } = soundRomList.find((game) => game.number === Number(number)) ?? {};
+    test.skip(sound !== 'dcs', 'needs a game with DCS sound');
+    const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    const [one, two] = [makeSoundRoms(), makeSoundRoms({ version: 2 })];
+    const both = makeZip([one, two].flatMap(({ u2, u3 }, i) => [{ name: `${i}/u2.rom`, bytes: u2 }, { name: `${i}/u3.rom`, bytes: u3 }]));
+    await loadRom(page);
+    await openFromHome(page, 'Sounds');
+    await expect(page.getByText('Drop the sound ROMs here')).toBeVisible();
+    await check(page, 'sounds without files');
+    await page.setInputFiles('input[type=file]', file('both.zip', both));
+    await expect(page.getByRole('dialog', { name: 'Choose a version' })).toBeVisible();
+    await check(page, 'sounds, choose version dialog');
+    await page.keyboard.press('Escape');
+    await page.setInputFiles('input[type=file]', file('u2.rom', one.u2));
+    await expect(page.getByText('U2 loaded, U3 is missing')).toBeVisible();
+    await check(page, 'sounds, some files are missing');
+    await page.setInputFiles('input[type=file]', file('u2.rom', one.u2));
+    await expect(page.getByRole('alertdialog', { name: 'Sound ROMs' })).toBeVisible();
+    await check(page, 'sounds, message dialog');
+    await page.keyboard.press('Escape');
+    await page.setInputFiles('input[type=file]', file('u2.rom', two.u2));
+    await expect(page.getByRole('alertdialog', { name: 'Use these sound ROMs?' })).toBeVisible();
+    await check(page, 'sounds, question dialog');
+    await page.keyboard.press('Escape');
+    await page.setInputFiles('input[type=file]', file('u3.rom', one.u3));
+    await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
+    await check(page, 'sounds, list');
+    await page.getByRole('button', { name: /^Tracks/ }).click();
+    await expect(page.getByRole('heading', { name: 'Track 0000' })).toBeVisible();
+    await check(page, 'sounds, tracks');
+  });
+
   test('settings, checksum and unload warning', async ({ page }) => {
     await loadRom(page);
     await openFromHome(page, 'Settings');
     await check(page, 'settings');
+    await page.getByText('License of DCSExplorer.js').click();
+    await expect(page.getByText('Redistribution and use in source and binary forms')).toBeVisible();
+    await check(page, 'settings, license');
     await backToHome(page);
 
     // Disabling the checksum changes the ROM, so that it can be saved and

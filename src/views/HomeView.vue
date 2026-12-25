@@ -8,6 +8,7 @@
         <FeatureButton icon="highscores" to="/wpcedit/highscores">Highscores</FeatureButton>
         <FeatureButton icon="adjustments" to="/wpcedit/adjustments">Game adjustments</FeatureButton>
         <FeatureButton icon="checksum" to="/wpcedit/checksum">Checksum and metadata</FeatureButton>
+        <FeatureButton icon="sounds" to="/wpcedit/sounds">Sounds</FeatureButton>
         <FeatureButton icon="settings" to="/wpcedit/settings">Settings</FeatureButton>
     </div>
 
@@ -20,7 +21,7 @@
         <StandardButton type="primary" @click="okClicked" class="alert-ok-btn" data-autofocus>OK</StandardButton>
       </div>
     </AlertDialog>
-    <ChooseGameDialog :games="gamesToChoose" @choose="gameChosen" @close="gamesToChoose = []"></ChooseGameDialog>
+    <ChooseRomDialog title="Choose a game ROM" text="There is more than one game ROM here. Which one do you want to open?" :choices="gamesToChoose" @choose="gameChosen" @close="gamesToChoose = []"></ChooseRomDialog>
     <DisclaimerModal :show="showDisclaimer" @agree="agreeClicked" @disagree="disagreeClicked"></DisclaimerModal>
 
   </div>
@@ -30,16 +31,19 @@
     import FileDrop from '../components/ui/FileDrop.vue';
     import FeatureButton from '../components/ui/buttons/FeatureButton.vue';
     import DisclaimerModal from '../components/ui/modals/DisclaimerModal.vue';
-    import ChooseGameDialog from '../components/ui/modals/ChooseGameDialog.vue';
+    import ChooseRomDialog from '../components/ui/modals/ChooseRomDialog.vue';
     import AlertDialog from '../components/ui/modals/AlertDialog.vue';
     import StandardButton from '../components/ui/buttons/StandardButton.vue';
     import { DISCLAIMER_VERSION } from "../disclaimer.js";
     import { fileNameOf, findGames, readRomFiles } from "../helpers/romFiles.js";
     import store from "../stores/store.js";
     import { useMainStore } from '../stores/mainStore.js';
+    import { useSoundStore } from '../stores/soundStore.js';
     import { storeToRefs } from 'pinia';
+    import { markRaw } from 'vue';
 
     const MainStore = useMainStore(store);
+    const SoundStore = useSoundStore(store);
 
     export default {
       name: 'HomeView',
@@ -47,7 +51,7 @@
         FileDrop,
         FeatureButton,
         DisclaimerModal,
-        ChooseGameDialog,
+        ChooseRomDialog,
         AlertDialog,
         StandardButton
       },
@@ -58,6 +62,8 @@
             showDisclaimer: false,
             // The games to choose from, when the files have more than one
             gamesToChoose: [],
+            // All ROMs in the files, since the sound ROMs can be among them
+            chosenRoms: [],
             showError: false,
             errorMessage: ''
           }
@@ -109,6 +115,7 @@
             result = { error: `The files could not be read: ${error.message}` };
           }
           if(!result.error) {
+            this.chosenRoms = markRaw(result.roms);
             result = findGames(result.roms);
           }
           if(result.error) {
@@ -128,8 +135,12 @@
           if(result.error) {
             this.showErrorMessage(result.msg);
             MainStore.unloadRom();
-          } else if(this.agreedDisclaimer !== DISCLAIMER_VERSION) {
-            // If the user doesn't agree, the ROM is unloaded again
+            return;
+          }
+          SoundStore.addFromStart(this.chosenRoms, MainStore.game, path);
+          this.chosenRoms = [];
+          if(this.agreedDisclaimer !== DISCLAIMER_VERSION) {
+            // If the user doesn't agree, everything is unloaded again
             this.showDisclaimer = true;
           }
         },
