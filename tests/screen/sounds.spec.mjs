@@ -312,24 +312,30 @@ test.describe('sounds', () => {
     await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
   });
 
-  test('from 1993 are played and have tracks that are edited, but are not replaced', async ({ page }) => {
-    const old = makeSoundRoms({ from1993: true });
+  test('from 1993 are replaced and saved, and have tracks that are edited', async ({ page }) => {
+    const old = makeSoundRoms({ from1993: true, roomy: true });
     await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', old.u2), upload('u3.rom', old.u3));
-    await expect(page.getByText("The sounds of this game can't be replaced yet")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Import sounds' })).toHaveCount(0);
-
     await page.getByRole('button', { name: 'Edit track 0001' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Edit track 0001' });
-    await dialog.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).fill('0.2');
-    await dialog.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).press('Enter');
-    await dialog.getByRole('button', { name: 'Change track' }).click();
-    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    const track = page.getByRole('dialog', { name: 'Edit track 0001' });
+    await track.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).fill('0.2');
+    await track.getByRole('textbox', { name: 'Start of sound 100030, row 1' }).press('Enter');
+    await track.getByRole('button', { name: 'Change track' }).click();
 
-    await page.getByRole('button', { name: 'Sounds (2)' }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect(page.getByRole('columnheader', { name: 'Import' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Replace sound \d/ })).toHaveCount(0);
-    expect((await download(page, 'Export sound 100030 as WAV')).bytes.length).toBeGreaterThan(44);
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace sound 102000' }).click();
+    await (await chooser).setFiles(upload('tone.wav', makeWav({ seconds: 1 })));
+    const dialog = page.getByRole('dialog', { name: 'Replace sound 102000' });
+    await expect(dialog.getByRole('status')).toHaveText(/takes [\d,]+ of 1,016 bytes/);
+    await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(page.getByText('2 changes', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
+    const files = await readZip((await download(page, 'Save')).bytes, () => true);
+    expect(files.map(({ name }) => name)).toEqual(['u2.rom', 'u3.rom']);
+    const saved = DCSExplorer.load(files.map(({ bytes }) => bytes));
+    expect(saved.tracks.steps(1)[0].frame).toBe(26);
+    expect(saved.sounds.get(2).samples.some((sample) => Math.abs(sample) > 1000)).toBe(true);
   });
 });
 

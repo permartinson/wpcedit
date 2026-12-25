@@ -70,7 +70,6 @@ const knownViolations = {
   'sounds, message dialog': [],
   'sounds, import dialog': [],
   'sounds, import dialog, file that can\'t be used': [],
-  'sounds, list of a game from 1993': [],
   'sounds, list with a change': [],
   'sounds, edit track dialog': [],
   'sounds, edit track dialog with a change': [],
@@ -340,12 +339,6 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await page.getByRole('button', { name: /^Sounds/ }).click();
     await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
     await check(page, 'sounds, list');
-    await page.getByRole('button', { name: 'Replace sound ROMs' }).click();
-    const old = makeSoundRoms({ from1993: true });
-    await page.setInputFiles('input[type=file]', [file('u2.rom', old.u2), file('u3.rom', old.u3)]);
-    await page.getByRole('button', { name: /^Sounds \(/ }).click();
-    await expect(page.locator('.sound-table tbody tr')).toHaveCount(2);
-    await check(page, 'sounds, list of a game from 1993');
   });
 
   test('importing sounds', async ({ page }) => {

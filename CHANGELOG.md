@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Sounds can be replaced in the three games from 1993 too: Star Trek: The Next Generation, Indiana Jones and Judge Dredd. It works as for the other games, but their older sound formats give a little more noise in the same space.
+
+### Changed
+- Updated the DCSExplorer.js library from 0.6.0 to 0.7.0, which encodes sounds in the formats from 1993.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added

@@ -17,7 +17,6 @@
                     <p v-if="isReady && sounds === null" class="label-md" role="status">Reading the sounds…</p>
                     <template v-if="isReady && sounds !== null">
                         <p class="body-sm">The game plays tracks. A track plays one or more sounds, and music often has an intro and a part that repeats. The ROM has no names for them, only numbers for the tracks and addresses for the sounds.</p>
-                        <p v-if="!canReplace" class="body-sm">The sounds of this game can't be replaced yet, since it is from 1993 and has an older sound format. The tracks can be edited.</p>
                         <div class="tools">
                             <div class="kinds" role="group" aria-label="Show">
                                 <StandardButton v-for="kind in kinds" :key="kind.key" size="small" :type="shown === kind.key ? 'primary' : ''" :aria-pressed="shown === kind.key" @click="shown = kind.key">{{ kind.name }} ({{ kind.count }})</StandardButton>
@@ -28,7 +27,7 @@
                             </div>
                         </div>
                         <div class="changes">
-                            <StandardButton v-if="canReplace" size="small" @click="chooseImport(null)">Import sounds</StandardButton>
+                            <StandardButton size="small" @click="chooseImport(null)">Import sounds</StandardButton>
                             <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
                             <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
                             <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
@@ -40,7 +39,7 @@
                         </div>
                         <p class="label-md status" role="status">{{ statusText }}</p>
                         <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @edit="editTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
-                        <SoundTable v-else :sounds="foundSounds" :canReplace="canReplace" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
+                        <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
                     </template>
                 </template>
             </div>
@@ -147,8 +146,8 @@
       },
       setup() {
         const { game, fileName } = storeToRefs(MainStore);
-        const { files, missing, needsFirst, soundName, check, isReady, canReplace, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
-        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, canReplace, error, message, revision, changeCount, soundRevision };
+        const { files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
+        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision };
       },
       beforeRouteEnter() {
         MainStore.setViewTitle("Sounds");

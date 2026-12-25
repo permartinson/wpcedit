@@ -33,8 +33,6 @@ export const useSoundStore = defineStore('soundStore', {
         check: 'same',
         // All sound ROMs are there, and can be read
         isReady: false,
-        // Whether the sounds can be replaced. Those from 1993 can't.
-        canReplace: false,
         // Why they can't be read, although all are there
         error: '',
         // About files that were left out when the game was opened
@@ -91,7 +89,6 @@ export const useSoundStore = defineStore('soundStore', {
                 }
             }
             this.isReady = sounds !== null;
-            this.canReplace = sounds?.sounds.canEncode ?? false;
             this.changeCount = 0;
             this.revision++;
         },

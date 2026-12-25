@@ -8,7 +8,7 @@
                 <th scope="col" class="label-sm">Size in ROM</th>
                 <th scope="col" class="label-sm tracks">Tracks</th>
                 <th scope="col" class="label-sm">Export</th>
-                <th v-if="canReplace" scope="col" class="label-sm">Import</th>
+                <th scope="col" class="label-sm">Import</th>
             </tr>
         </thead>
         <tbody>
@@ -19,7 +19,7 @@
                 <td class="body-sm">{{ sound.size === undefined ? 'Damaged' : `${sound.size.toLocaleString('en-US')} bytes` }}</td>
                 <td class="body-sm mono tracks">{{ tracksText(sound) }}</td>
                 <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Export sound ${sound.name} as WAV`" @click="$emit('export', sound)">WAV</StandardButton></td>
-                <td v-if="canReplace"><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Replace sound ${sound.name}`" @click="$emit('replace', sound)">Replace</StandardButton></td>
+                <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Replace sound ${sound.name}`" @click="$emit('replace', sound)">Replace</StandardButton></td>
             </tr>
         </tbody>
     </table>
@@ -43,7 +43,6 @@ export default {
   props: {
     // As from readSounds() in stores/soundStore.js
     sounds: Array,
-    canReplace: Boolean,
     // What is playing, see SoundsView.vue
     playing: [Number, String]
   },
