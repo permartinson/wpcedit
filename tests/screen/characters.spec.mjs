@@ -95,7 +95,9 @@ test('characters are added to the fonts, used in a text, saved and undone', asyn
   await expect(edit.getByText(/^\d+ dots wide\. /)).toBeVisible();
   await tabTo(page, edit.getByRole('combobox', { name: 'Preview in font' }));
   const before = await preview.getAttribute('aria-label');
-  await page.keyboard.press('ArrowDown');
+  // On a Mac the arrow keys open the list, so the option is chosen with
+  // selectOption once the select has focus
+  await page.locator('select[name=preview-font]:focus').selectOption({ index: 1 });
   await expect(preview).not.toHaveAccessibleName(before);
   await field.press('Enter');
   await expect(edit).toBeHidden();
