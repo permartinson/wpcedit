@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-25
+
 ### Added
 - The Sounds view opens the games from before DCS sound, from 1990 to 1993. It lists the music, the effects, the speech and the recordings that they use, and plays and exports them as WAV files. The part of the music that repeats can be played up to three times. The WAV file then has loop points. The sounds of these games can't be changed. It is tried with Funhouse, Slugfest, Terminator 2, The Addams Family, Creature from the Black Lagoon and Twilight Zone.
 - "Furnace" exports a track from one of these games as a file for [Furnace](https://github.com/tildearrow/furnace), a program for music on old sound chips. It has the notes, the instruments, the recordings and the loop.
@@ -254,7 +256,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/permartinson/wpcedit/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/permartinson/wpcedit/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/permartinson/wpcedit/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/permartinson/wpcedit/compare/v0.12.0...v0.13.0
