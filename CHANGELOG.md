@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-26
+
 ### Added
 - The sounds of the games from before DCS, from 1990 to 1993, can be replaced with sound files of your own: the speech and the recordings that the music and the effects use. You can compare the sounds and adjust the volume before you replace. A sound that is longer than the old one is moved to empty space if there is any, and you see how much room there is.
 - "Import sounds" replaces several of these sounds at once, by the names of the files.
@@ -273,7 +275,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/permartinson/wpcedit/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/permartinson/wpcedit/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/permartinson/wpcedit/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/permartinson/wpcedit/compare/v0.13.0...v0.14.0
