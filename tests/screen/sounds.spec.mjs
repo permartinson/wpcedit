@@ -379,6 +379,34 @@ test.describe('sounds from before DCS', () => {
     await expect(status(page)).toHaveText('1 sound found');
   });
 
+  test('can be tried with a song from Furnace', async ({ page }) => {
+    await openAll(page);
+    const exported = await download(page, 'Export track 01 to Furnace');
+    const choose = async (file) => {
+      const waiting = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Try file from Furnace as track 01' }).click();
+      await (await waiting).setFiles(file);
+    };
+    const dialog = page.getByRole('dialog', { name: 'Try a song as track 01' });
+    await choose(upload('same.fur', exported.bytes));
+    await expect(dialog.getByRole('status')).toHaveText('The song is the same as in the game.');
+    await expect(dialog.getByRole('button', { name: 'Play Your song in the game' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dialog).toBeHidden();
+
+    await choose(upload('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
+    await expect(dialog.getByRole('status')).toHaveText(/^There is room for the song\. It takes \d+ bytes, and about [\d,]+ bytes are free for it\.$/);
+    await expect(dialog).toContainText('Changed: channel 1. The rest is as in the game.');
+    await dialog.getByRole('button', { name: 'Play Your song in the game' }).click();
+    await expect(dialog.getByRole('button', { name: 'Stop Your song in the game' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Play Your song in the game' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await choose(upload('other.fur', new Uint8Array(50)));
+    await expect(dialog.getByRole('alert')).toHaveText('It isn\'t a song from Furnace, or it is damaged.');
+  });
+
   test('are exported as WAV, to Furnace and as zip files', async ({ page }) => {
     await openAll(page);
     const base = romName.replace(/\.rom$/i, '');

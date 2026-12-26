@@ -27,8 +27,10 @@
                 <StandardButton v-if="isBusy" ref="stop" size="small" @click="stopExport">Stop</StandardButton>
             </div>
             <SoundTable v-if="shown === 'sounds'" :sounds="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @export="exportSound"></SoundTable>
-            <TrackList v-else :tracks="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportFurnace="exportFurnace" @exportParts="exportParts"></TrackList>
+            <TrackList v-else :tracks="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportFurnace="exportFurnace" @importFurnace="chooseFurnace" @exportParts="exportParts"></TrackList>
+            <input ref="furnaceFile" class="visually-hidden" type="file" accept=".fur" tabindex="-1" aria-hidden="true" @change="furnaceChosen">
         </template>
+        <TryMusicDialog :request="trying" :sounds="toPlay" @close="trying = null"></TryMusicDialog>
         <AlertDialog :show="alert !== ''" title="Sounds" @cancel="alert = ''">
             <p class="body-sm">{{ alert }}</p>
             <div class="alert-footer">
@@ -46,6 +48,7 @@ import SoundTable from './SoundTable.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 import TextInput from '../inputs/TextInput.vue';
 import TrackList from './TrackList.vue';
+import TryMusicDialog from '../modals/TryMusicDialog.vue';
 import store from '../../../stores/store.js';
 import { useSoundStore } from '../../../stores/soundStore.js';
 import { saveDataAsFile, saveZipAsFile, textFile } from '../../../helpers/export.js';
@@ -71,7 +74,8 @@ export default {
         SoundTable,
         StandardButton,
         TextInput,
-        TrackList
+        TrackList,
+        TryMusicDialog
     },
     props: {
         // What the exported files are named after
@@ -89,6 +93,8 @@ export default {
             loading: null,
             // A text about what is exported, or null
             exporting: null,
+            // { track, file, name } for the window that tries a file from Furnace, or null
+            trying: null,
             // What just happened, for the status text
             done: '',
             alert: ''
@@ -175,6 +181,23 @@ export default {
                 this.alert = `The sounds can't be read: ${error.message}`;
                 return undefined;
             }
+        },
+        chooseFurnace(track) {
+            this.tryAs = track;
+            this.$refs.furnaceFile.click();
+        },
+        async furnaceChosen({ target }) {
+            const [file] = target.files;
+            const track = this.tryAs;
+            if (file) {
+                this.player.stop();
+                this.toPlay.stop();
+                this.loading = null;
+                this.done = '';
+                this.trying = markRaw({ track, name: file.name, file: new Uint8Array(await file.arrayBuffer()) });
+            }
+            // So that the same file can be chosen again
+            target.value = '';
         },
         toggleSound(index) {
             return this.toggle(index, 'the sound', 'soundWav', [index]);
@@ -340,6 +363,14 @@ export default {
 }
 .status p {
     margin: 0;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 .alert-footer {
     display: flex;

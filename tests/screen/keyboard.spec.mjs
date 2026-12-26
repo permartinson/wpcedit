@@ -494,6 +494,8 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   const { u18, u15 } = makeOlderSoundRoms();
   const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
   const status = page.getByRole('status');
+  // From the start, as above
+  const chooser = page.waitForEvent('filechooser', { timeout: 60000 });
 
   await page.goto('./');
   await page.setInputFiles('input[type=file]', join(romFolder, romFiles[0]));
@@ -523,6 +525,17 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   expect((await song).suggestedFilename()).toMatch(/-track-01\.fur$/);
   await expect(status).toHaveText('1 track');
   expect(await focusedName(page)).toBe('Export track 01 to Furnace');
+
+  await tabTo(page, 'Try file from Furnace as track 01');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(file('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('There is room for the song.');
+  await tabTo(page, 'Play Your song in the game');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Stop Your song in the game' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await focusedName(page)).toBe('Try file from Furnace as track 01');
   await tabTo(page, 'Export track list', { key: 'Shift+Tab' });
   await tabTo(page, 'Effects (1)', { key: 'Shift+Tab' });
   await page.keyboard.press('Enter');

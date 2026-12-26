@@ -154,9 +154,9 @@ function writeInfo(song, { chips, orders, counts, pointers, directories }) {
     const speeds = [1, ticksPerRow, ...fill(15, ticksPerRow)];
     // Named as in the description of the format, in the same order
     const linearPitch = 2;
-    const compatibility = [0, linearPitch, 2, 1, ...fill(10), 1, ...fill(3), 1, 0];
+    const compatibility = [0, linearPitch, 2, 1, ...fill(4), 1, 1, ...fill(8), 1, 1];
     const moreCompatibility = [
-        ...fill(5), 1, ...fill(3), 1, 0, 1, 0, 4, 0, 0, 1, 1, ...fill(6), 1, ...fill(3),
+        ...fill(5), 1, ...fill(3), 1, 0, 1, 0, 4, 0, 0, 1, 1, ...fill(4), 2, 0, 1, ...fill(3),
     ];
     return block(
         'INFO',

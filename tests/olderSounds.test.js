@@ -153,10 +153,10 @@ describe('Furnace files', () => {
     const last = Math.max(...cells.map(({ row }) => row));
     expect(cells.at(-1)).toMatchObject({ row: last, effects: { [effect.jump]: 1 } });
     // From the loop's first row to its end is as long as in the track
-    const { loop, notes: [first, second] } = rom.tracks.get(1);
+    const { loop, tickDuration } = rom.tracks.get(1);
     expect((last + 1 - song.patternLength) * song.rowSeconds).toBeCloseTo(loop.endTime - loop.startTime, 4);
     const timeOf = ({ row, effects }) => (row + (effects[effect.delay] ?? 0) / song.ticksPerRow) * song.rowSeconds;
-    expect(timeOf(notes[1]) - timeOf(notes[0])).toBeCloseTo(second.time - first.time, 2);
+    expect(timeOf(notes[1]) - timeOf(notes[0])).toBeCloseTo(40 * tickDuration, 4);
   });
 
   it('stop at the end of a track that doesn\'t repeat', async () => {

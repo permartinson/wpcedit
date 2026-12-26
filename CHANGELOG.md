@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- "Try file" in the Sounds view reads a song from [Furnace](https://github.com/tildearrow/furnace) for music in the games from before DCS. It shows which channels are changed, what can't be used and how much space the song takes, and plays it as the game would. The sound ROMs aren't changed yet.
+
+### Changed
+- The rows of the files for Furnace follow the rhythm of the music better, so most notes are at the start of a row.
+- Slides and arpeggios that are added to an exported file sound as in a new song in Furnace.
+
+### Fixed
+- In a few files for Furnace, some notes were longer than in the game.
+
 ## [0.16.0] - 2026-12-25
 
 ### Added

@@ -25,6 +25,8 @@ const operatorRegisters = [0x40, 0x60, 0x80, 0xa0, 0xc0, 0xe0].flatMap((first) =
 const LEVELS = 6;
 const carriers = [[3], [3], [3], [3], [2, 3], [1, 2, 3], [1, 2, 3], [0, 1, 2, 3]].map((list) => list.map((operator) => LEVELS + operator));
 const SILENT = 127;
+// The same as bits of the register that starts notes, where the order is M1, C1, M2, C2
+const heardOperators = [8, 8, 8, 8, 10, 14, 14, 15];
 
 // The effects in Furnace
 const effect = {
@@ -39,7 +41,8 @@ const MAX_EFFECTS = 8;
 // Pin2151Explorer.js, measured with the same tracks in both
 const chipVolumes = { ym2151: 0.31, sampled: 0.32, speech: 1 };
 
-const tickSeconds = 0.0018;
+// Times this close are the same
+const margin = 1e-6;
 // Changes this short before a note belong to the note
 const settleSeconds = 0.008;
 const patternLengths = [64, 128, 256];
@@ -57,7 +60,7 @@ const readPitch = (code, fraction) => 12 * (((code >> 4) & 7) + 1) + 1 + semiton
 // whole: { channels: [[event]], settings: [{ time, code, value }] }. An event
 // is { time, type, pitch, voice, operators }, where the type is 'on', 'off' or
 // 'change', and the voice has the registers of the channel.
-function readWrites(writes) {
+function readWrites(writes, tickSeconds) {
     const registers = new Uint8Array(0x100);
     const channels = Array.from({ length: YM2151_CHANNELS }, () => []);
     const playing = Array(YM2151_CHANNELS).fill(0);
@@ -73,7 +76,7 @@ function readWrites(writes) {
         };
         // Only the last of several changes that are done together
         const last = events[events.length - 1];
-        if (type === 'change' && last?.type === 'change' && time - last.time < tickSeconds) {
+        if (type === 'change' && last?.type === 'change' && time - last.time < tickSeconds / 2) {
             event.time = last.time;
             events.pop();
         }
@@ -85,7 +88,10 @@ function readWrites(writes) {
         if (register === KEY) {
             const channel = value & 7;
             const before = playing[channel];
-            playing[channel] = (value >> 3) & 15;
+            const operators = (value >> 3) & 15;
+            // It is silent if only operators that change the others are on
+            const heard = heardOperators[registers[CONNECTION + channel] & 7];
+            playing[channel] = (operators & heard) > 0 ? operators : 0;
             if (playing[channel] > 0 && before === 0) {
                 addEvent(time, 'on', channel);
             } else if (playing[channel] === 0 && before > 0) {
@@ -187,7 +193,7 @@ class InstrumentList {
 }
 
 // The number that the ROM has for the instrument of each note
-function numbersInRom(notes) {
+function numbersInRom(notes, tickSeconds) {
     const byChannel = Array.from({ length: YM2151_CHANNELS }, () => []);
     notes.forEach((note) => byChannel[note.channel].push(note));
     const positions = Array(YM2151_CHANNELS).fill(0);
@@ -212,14 +218,16 @@ function extendLoop(events, { startTime, endTime }, extra) {
 
 // Where things are in the song. Row 0 is at `origin`.
 class Layout {
-    constructor({ rows, loop, duration }) {
+    constructor({ rows, loop, duration, firstTime, tickSeconds }) {
         const { length } = rows;
         this.rowLength = length;
         this.ticksPerRow = Math.max(1, Math.min(250, Math.round(length / tickSeconds)));
         this.tickLength = length / this.ticksPerRow;
-        const anchor = loop ? rows.start : rows.start - Math.ceil(rows.start / length) * length;
-        const introRows = loop ? Math.max(0, Math.ceil((anchor - margin) / length)) : 0;
-        this.origin = anchor - introRows * length;
+        // The first row that starts in the track, or the one before if something is played there
+        const rowsBefore = Math.floor(rows.start / length + margin);
+        const first = rows.start - rowsBefore * length;
+        this.origin = firstTime < first - margin ? first - length : first;
+        const introRows = loop ? Math.round((rows.start - this.origin) / length) : 0;
         const loopRows = loop ? Math.round((loop.endTime - loop.startTime) / length) : 0;
         const rowCount = loop ? loopRows : Math.ceil((duration + secondsAtEnd - this.origin) / length);
         // The loop starts with a new pattern, since a jump can only go there
@@ -248,8 +256,6 @@ class Layout {
         return this.loopOrder * this.patternLength;
     }
 }
-
-const margin = 1e-6;
 
 // The cells of a channel, each with its effects as { code: value }
 class Cells {
@@ -387,18 +393,58 @@ function writeEnd(cells, layout) {
 // How many notes would share a row with another on the same channel
 function countCrowded(channels, length, start) {
     return channels.reduce((sum, times) => {
-        const rows = times.map((time) => Math.floor((time - start) / length));
+        const rows = times.map((time) => Math.floor((time - start) / length + margin));
         return sum + rows.filter((row, i) => i > 0 && row === rows[i - 1]).length;
     }, 0);
 }
 
 // Where the row that the loop starts with is: the last one before the loop, if
-// nothing happens between them, or else the first one after
-function findLoopRow({ length, start }, loop, events) {
-    const next = start + Math.ceil((loop.startTime - start) / length) * length;
+// the same things happen between them as before its end, or else the first one
+// after
+function findLoopRow({ length, start }, loop, channels) {
+    const next = start + Math.ceil((loop.startTime - start) / length - margin) * length;
     const early = loop.startTime - (next - length);
-    const isFree = [loop.startTime, loop.endTime].every((end) => !events.some(({ time }) => time >= end - early && time < end));
-    return isFree ? next - length : next;
+    const describe = (end) => JSON.stringify(channels.map((events) => events
+        .filter(({ time }) => time > end - early - margin && time < end - margin)
+        .map((event) => ({ ...event, time: Math.round((event.time - end) / margin) }))));
+    const isSame = next > loop.startTime + margin && describe(loop.startTime) === describe(loop.endTime);
+    return isSame ? next - length : next;
+}
+
+// Moves the rows to where the notes need the least delay, if a row is a whole
+// number of ticks. All times are on ticks.
+function alignRows({ length, start }, times, tickSeconds) {
+    const ticksPerRow = Math.round(length / tickSeconds);
+    if (Math.abs(length / tickSeconds - ticksPerRow) > 0.01 || ticksPerRow < 1) {
+        return { length, start };
+    }
+    const counts = Array(ticksPerRow).fill(0);
+    times.forEach((time) => counts[Math.round(time / tickSeconds) % ticksPerRow]++);
+    const delays = counts.map((_, first) => counts.reduce((sum, count, tick) => sum + count * ((tick - first + ticksPerRow) % ticksPerRow), 0));
+    return { length, start: delays.indexOf(Math.min(...delays)) * tickSeconds };
+}
+
+// Without a loop to measure, the length of the rows is only about right. The
+// real one is most likely a whole number of ticks.
+function roundRows(rows, tickSeconds, crowdedWith) {
+    const length = Math.max(1, Math.round(rows.length / tickSeconds)) * tickSeconds;
+    const rounded = { length, start: rows.start };
+    return crowdedWith(rounded) <= crowdedWith(rows) ? rounded : rows;
+}
+
+// What the track does up to the place where it starts another track, if it
+// does. The times are those of the ticks, which are what the music is made
+// of. What happens is a little late sometimes.
+function readTrack(track) {
+    const { tickDuration, loop, nextTrack } = track;
+    const end = nextTrack ? nextTrack.time - tickDuration / 2 : Infinity;
+    const onTicks = (events) => events.map((event) => ({ ...event, time: event.tick * tickDuration })).filter(({ time }) => time < end);
+    return {
+        writes: onTicks(track.writes),
+        sounds: onTicks(track.sounds),
+        duration: nextTrack?.time ?? track.duration,
+        loop: nextTrack || !loop ? undefined : { startTime: loop.startTick * tickDuration, endTime: loop.endTick * tickDuration },
+    };
 }
 
 // Makes the rows shorter until most changes during the notes get a row of their
@@ -419,9 +465,10 @@ function splitRows({ length, start }, channels) {
 // `rom` is from Pin2151Explorer.load(), and `track` one of its tracks. Returns
 // a song for writeSong() in furnaceFile.js, or null if there is nothing in it.
 export function trackToFurnace(rom, track, { title }) {
-    const { loop, duration, notes } = track;
-    const { channels, settings } = readWrites(track.writes);
-    const sounds = track.sounds.map((sound) => ({
+    const { notes, tickDuration: tickSeconds } = track;
+    const { writes, sounds: played, loop, duration } = readTrack(track);
+    const { channels, settings } = readWrites(writes, tickSeconds);
+    const sounds = played.map((sound) => ({
         ...sound, isStopped: sound.duration < rom.sounds.info(sound.sound).duration - tickSeconds,
     }));
     const noteTimes = channels.map((events) => events.filter(({ type }) => type === 'on').map(({ time }) => time));
@@ -431,21 +478,22 @@ export function trackToFurnace(rom, track, { title }) {
         return null;
     }
 
-    const beat = findRows({
+    const found = findRows({
         times,
         period: loop ? loop.endTime - loop.startTime : duration,
         repeats: loop !== undefined,
         countCrowded: (length, start) => countCrowded(starts, length, start),
     });
-    const rows = track.kind === 'music' ? beat : splitRows(beat, channels);
+    const beat = loop ? found : roundRows(found, tickSeconds, ({ length, start }) => countCrowded(starts, length, start));
+    const rows = alignRows(track.kind === 'music' ? beat : splitRows(beat, channels), times, tickSeconds);
     if (loop) {
-        rows.start = findLoopRow(rows, loop, [...channels, sounds].flat());
+        rows.start = findLoopRow(rows, loop, [...channels, sounds]);
     }
-    const layout = new Layout({ rows, loop, duration });
+    const layout = new Layout({ rows, loop, duration, firstTime: times[0], tickSeconds });
     const complete = (events) => (loop ? extendLoop(events, loop, Math.max(0, rows.start - loop.startTime)) : events);
 
     const instruments = new InstrumentList();
-    const numberOf = numbersInRom(notes);
+    const numberOf = numbersInRom(notes, tickSeconds);
     channels.forEach((events, channel) => events
         .filter(({ type }) => type !== 'off')
         .forEach((event) => instruments.add(event, numberOf(channel, event.time))));
@@ -462,6 +510,11 @@ export function trackToFurnace(rom, track, { title }) {
     writeEnd(cells[0], layout);
 
     return {
+        // Where the song starts in the track, and where the track ends and its
+        // loop starts, for reading it again
+        startTime: layout.origin,
+        endTime: loop?.endTime ?? duration,
+        loopStartTime: loop?.startTime,
         title,
         author: '',
         system: 'Williams WPC sound board',

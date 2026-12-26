@@ -10,6 +10,8 @@ const LISTS_START = 0x4000;
 const FIRST_FREE = 0x4100;
 // Where C000 is in U18.
 const FIXED = SIZE - 0x4000 - 0xc000;
+const EMPTY_START = 0xc000;
+const EMPTY_END = 0xd000;
 const NO_COMMAND = [0x0b, 0];
 const UNUSED_CODE = 0xdd80;
 const unusedCodes = [0x01, 0x20, 0x3f];
@@ -31,6 +33,8 @@ function makeRom(game) {
   const u18 = new Uint8Array(SIZE);
   const u15 = new Uint8Array(SIZE);
   writeProgram(u18, game.tempo ?? 0x40);
+  // Space for new music
+  u18.fill(0xff, EMPTY_START + FIXED, EMPTY_END + FIXED);
 
   let next = FIRST_FREE;
   const add = (bytes) => {
