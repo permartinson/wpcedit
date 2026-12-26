@@ -8,13 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- "Try file" in the Sounds view reads a song from [Furnace](https://github.com/tildearrow/furnace) for music in the games from before DCS. It shows which channels are changed, what can't be used and how much space the song takes, and plays it as the game would. The sound ROMs aren't changed yet.
+- The sounds of the games from before DCS, from 1990 to 1993, can be replaced with sound files of your own: the speech and the recordings that the music and the effects use. You can compare the sounds and adjust the volume before you replace. A sound that is longer than the old one is moved to empty space if there is any, and you see how much room there is.
+- "Import sounds" replaces several of these sounds at once, by the names of the files.
+- The music of these games can be replaced with a song from [Furnace](https://github.com/tildearrow/furnace). You see which channels are changed, what can't be used and how much space the song takes, and can play it as the game would. Channels that you haven't changed stay as they are.
+- Changes to these sounds can be undone, or reverted all at once. They are kept if the app is closed, and "Save ROM" saves them.
 
 ### Changed
 - The rows of the files for Furnace follow the rhythm of the music better, so most notes are at the start of a row.
 - Slides and arpeggios that are added to an exported file sound as in a new song in Furnace.
+- Export music to Furnace again before you change it, if you exported it with version 0.16.0. In many of the older files all channels would count as changed.
+- The buttons for a track fit on small screens.
 
 ### Fixed
+- The length of a fourth of the music in the games from before DCS was much too long, and its WAV files and files for Furnace had the same thing over and over.
+- A sound effect in Funhouse was played wrong.
 - In a few files for Furnace, some notes were longer than in the game.
 
 ## [0.16.0] - 2026-12-25

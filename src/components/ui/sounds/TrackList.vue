@@ -9,7 +9,7 @@
                     <StandardButton v-if="track.canEdit" size="small" :aria-label="`Edit track ${track.name}`" @click="$emit('edit', track)">Edit</StandardButton>
                     <StandardButton v-if="track.isPlayable" size="small" :aria-disabled="isBusy" :aria-label="`Export track ${track.name} as WAV`" @click="$emit('export', track)">WAV</StandardButton>
                     <StandardButton v-if="track.hasNotes" size="small" :aria-disabled="isBusy" :aria-label="`Export track ${track.name} to Furnace`" @click="$emit('exportFurnace', track)">Furnace</StandardButton>
-                    <StandardButton v-if="track.canImport" size="small" :aria-label="`Try file from Furnace as track ${track.name}`" @click="$emit('importFurnace', track)">Try file</StandardButton>
+                    <StandardButton v-if="track.canImport" size="small" :aria-label="`Replace track ${track.name} with a file from Furnace`" @click="$emit('importFurnace', track)">Replace</StandardButton>
                     <StandardButton v-if="track.hasNotes || hasSounds(track)" size="small" :aria-disabled="isBusy" :aria-label="`Export the parts of track ${track.name} as a zip file`" @click="$emit('exportParts', track)">Parts</StandardButton>
                 </div>
             </div>
@@ -85,6 +85,7 @@ export default {
 }
 .exports {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-sm);
     margin-left: auto;
 }

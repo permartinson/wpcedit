@@ -26,7 +26,7 @@
     "@vueuse/core": "^9.12.0",
     "dcsexplorer": "^0.7.0",
     "idb": "^7.1.1",
-    "pin2151explorer": "^0.2.0",
+    "pin2151explorer": "^0.3.0",
     "pinia": "^2.0.30",
     "pixi.js": "^7.1.2",
     "register-service-worker": "^1.7.2",

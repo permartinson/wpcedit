@@ -1,12 +1,13 @@
 // Runs the methods of readOlderSounds() in olderSounds.js in a worker, one at
-// a time. `files` are the sound ROMs, as Uint8Arrays.
-export function createOlderSounds(files) {
+// a time. `files` are the sound ROMs, as Uint8Arrays, and `changes` the changes
+// to them, as in olderChanges.js.
+export function createOlderSounds(files, changes = []) {
     let worker = null;
     let cancel = null;
 
     const start = () => {
         worker = new Worker(new URL('../workers/olderSounds.js', import.meta.url), { type: 'module' });
-        worker.postMessage({ files });
+        worker.postMessage({ files, changes });
     };
 
     return {
@@ -33,6 +34,11 @@ export function createOlderSounds(files) {
                 };
                 worker.postMessage({ method, args });
             });
+        },
+        // Makes other changes, for what is run from now on
+        setChanges(wanted) {
+            changes = wanted;
+            worker?.postMessage({ changes });
         },
         // Stops at once. A worker can't be interrupted, so it is replaced.
         stop() {

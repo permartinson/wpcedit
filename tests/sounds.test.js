@@ -256,10 +256,10 @@ describe('preparing sound files', () => {
   it('describes the frequency bands and the length', () => {
     expect(bands.map(({ end }) => end)).toEqual([4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 128].map((n) => n * 31250 / 256));
     expect(bands[1].name).toBe('488 Hz to 977 Hz');
-    expect(lengthText(1, 1.01, false)).toBe('');
-    expect(lengthText(1, 1.5, false)).toMatch(/0\.50 s longer.*cut off/);
-    expect(lengthText(1, 0.5, false)).toMatch(/shorter.*silence/);
-    expect(lengthText(1, 0.5, true)).toMatch(/repeats/);
+    expect(lengthText(1, 1.01, {})).toBe('');
+    expect(lengthText(1, 1.5, { canEdit: true })).toMatch(/0\.50 s longer.*cut off.*Edit/);
+    expect(lengthText(1, 0.5, {})).toMatch(/shorter.*silence after it\.$/);
+    expect(lengthText(1, 0.5, { isLooped: true })).toMatch(/repeats/);
   });
 });
 

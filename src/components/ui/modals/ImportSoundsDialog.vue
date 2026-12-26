@@ -26,7 +26,7 @@
                     <p v-if="isSqueezed" class="body-sm">The file is long for this space, so the sound gets noisy. A shorter file, or a sound that takes more bytes, gives better quality.</p>
                     <p v-if="tooLoud" class="body-sm">At this volume the loudest parts are cut off.</p>
                     <h3 class="label-md heading">Settings</h3>
-                    <SoundSettings :settings="item.settings" :duration="duration(item)" @change="changeSettings" @matchVolume="matchVolume"></SoundSettings>
+                    <SoundSettings :settings="item.settings" :hasTone="target.hasTone" :duration="duration(item)" @change="changeSettings" @matchVolume="matchVolume"></SoundSettings>
                 </template>
             </template>
             <p v-if="replaceError" class="body-sm error" role="alert">{{ replaceError }}</p>
@@ -42,7 +42,6 @@
 
 <script>
 import { markRaw } from 'vue';
-import { DcsSound, SAMPLE_RATE } from 'dcsexplorer';
 import BaseModal from './BaseModal.vue';
 import ModalHeader from './ModalHeader.vue';
 import ModalFooter from './ModalFooter.vue';
@@ -51,18 +50,17 @@ import SoundButton from '../sounds/SoundButton.vue';
 import SoundSettings from '../sounds/SoundSettings.vue';
 import store from "../../../stores/store.js";
 import { useSoundStore } from '../../../stores/soundStore.js';
-import { createSoundEncoder } from '../../../helpers/soundEncoder.js';
-import { automaticSettings, encodeOptions, highCutText, isTooLoud, lengthText, matchFiles, matchingVolume, readSoundFile, sectionsProblem, toSamples } from '../../../helpers/soundImport.js';
+import { createImportTarget } from '../../../helpers/importTargets.js';
+import { automaticSettings, isTooLoud, matchFiles, matchingVolume, readSoundFile, toSamples } from '../../../helpers/soundImport.js';
 import { createSoundPlayer } from '../../../helpers/soundPlayer.js';
+import { soundFileName } from '../../../helpers/soundText.js';
+import { wavFile } from '../../../helpers/wavFile.js';
 import { listText } from '../../../helpers/soundRoms.js';
 
 const SoundStore = useSoundStore(store);
 
 // How long to wait for more changes to the settings before encoding, in ms
 const settingsPause = 300;
-// Bits per second. Most sounds in the games have 20,000 to 40,000.
-const noisyBelow = 14000;
-const bytes = (number) => number.toLocaleString('en-US');
 
 // Replaces sounds with sound files. Each file is encoded to fit where the old
 // sound is, and can be listened to and adjusted before anything changes.
@@ -80,19 +78,23 @@ export default {
         // { files, sound }: the chosen files, and the sound to replace, or
         // null when the names of the files tell. Null when it is closed.
         request: Object,
-        // As from readSounds() in stores/soundStore.js
+        // As from readSounds() in stores/soundStore.js, or lists() in
+        // helpers/olderSounds.js
         sounds: Array
     },
     emits: ['close', 'replaced'],
     data() {
         return {
             // One for each sound: { sound, file, samples, settings, result,
-            // error }. `samples` is what was in the file and `result` the
-            // EncodedSound, or null until they are ready.
+            // error }. `samples` is what was in the file and `result` what
+            // encode() gave (see helpers/importTargets.js), or null until they
+            // are ready.
             items: [],
             current: 0,
             unknown: [],
             replaceError: '',
+            // The sound board, from createImportTarget()
+            target: null,
             player: createSoundPlayer()
         }
     },
@@ -111,7 +113,7 @@ export default {
                 return '';
             }
             const names = listText(this.unknown.map(({ name }) => name));
-            return `Left out: ${names}. The name of a file has to be the address of a sound in the game, such as 12B4EC.wav. You can also use the Replace button for a sound, with any file.`;
+            return `Left out: ${names}. The name of a file has to be the address of a sound in the game, such as ${soundFileName(this.sounds[0].name)}. You can also use the Replace button for a sound, with any file.`;
         },
         aboutText() {
             const { file, sound } = this.item;
@@ -120,14 +122,14 @@ export default {
         },
         lengthNote() {
             const { samples, sound } = this.item;
-            return samples ? lengthText(sound.duration, this.duration(this.item), sound.isLooped) : '';
+            return samples ? this.target.lengthText(sound, this.duration(this.item)) : '';
         },
         tooLoud() {
             return isTooLoud(this.item.samples, this.item.settings.volume);
         },
         isSqueezed() {
             const { result, sound } = this.item;
-            return result !== null && sound.room * 8 / this.duration(this.item) < noisyBelow;
+            return result !== null && this.target.isSqueezed(sound, this.duration(this.item));
         },
         choices() {
             return [
@@ -139,7 +141,7 @@ export default {
         statusText() {
             const { result, error, sound } = this.item;
             if (result) {
-                return `The new sound takes ${bytes(result.size)} of ${bytes(sound.room)} bytes, with treble up to ${highCutText(result.highCut)}.`;
+                return this.target.describe(result, sound);
             }
             return error ? '' : 'Making the new sound…';
         },
@@ -175,37 +177,37 @@ export default {
             this.unknown = unknown.map(markRaw);
             this.current = 0;
             this.replaceError = '';
-            this.encoder = createSoundEncoder(SoundStore.originalFiles());
-            this.work(this.encoder);
+            this.target = markRaw(createImportTarget({
+                system: SoundStore.system, files: SoundStore.originalFiles(), changes: SoundStore.madeChanges()
+            }));
+            this.work(this.target);
         },
         stopAll() {
             clearTimeout(this.timer);
             this.player.stop();
-            this.encoder?.close();
-            this.encoder = null;
             this.items = [];
+            this.target?.close();
+            this.target = null;
         },
         // Makes the sounds that aren't ready, one at a time, and the one that
         // is shown first. Ends when all are, or when the window is closed.
-        async work(encoder) {
+        async work(target) {
             if (this.isWorking) {
                 return;
             }
             this.isWorking = true;
             const isWaiting = ({ result, error, isPaused }) => !result && !error && !isPaused;
             const next = () => (this.item && isWaiting(this.item) ? this.item : this.items.find(isWaiting));
-            for (let item = next(); item && this.encoder === encoder; item = next()) {
+            for (let item = next(); item && this.target === target; item = next()) {
                 try {
-                    item.samples ??= markRaw(await readSoundFile(item.file));
-                    const { settings } = item;
-                    const problem = sectionsProblem(settings.sections);
-                    if (problem) {
-                        throw new Error(problem);
+                    if (!item.samples) {
+                        await this.readFile(item, target);
                     }
-                    if (this.encoder !== encoder) {
+                    const { settings } = item;
+                    if (this.target !== target) {
                         break;
                     }
-                    const result = await encoder.encode(item.sound.index, toSamples(item.samples, settings.volume), encodeOptions(settings));
+                    const result = await target.encode(item.sound, toSamples(item.samples, settings.volume), settings);
                     // Null, or for other settings, if they changed meanwhile
                     if (result && item.settings === settings) {
                         item.result = markRaw(result);
@@ -216,9 +218,18 @@ export default {
             }
             this.isWorking = false;
             // The window may have been opened again with other files
-            if (this.encoder && this.encoder !== encoder) {
-                this.work(this.encoder);
+            if (this.target && this.target !== target) {
+                this.work(this.target);
             }
+        },
+        async readFile(item, target) {
+            item.samples = markRaw(await readSoundFile(item.file, target.sampleRate(item.sound)));
+            if (target.matchesVolume) {
+                item.settings = { ...item.settings, volume: this.volumeOf(item) };
+            }
+        },
+        volumeOf({ samples, sound }) {
+            return matchingVolume(samples, SoundStore.samplesOf(sound.index));
         },
         choose(index) {
             this.player.stop();
@@ -227,26 +238,25 @@ export default {
         stateText({ result, error }) {
             return result ? '' : error ? ' (can\'t be used)' : ' …';
         },
-        duration({ samples }) {
-            return samples.length / SAMPLE_RATE;
+        duration({ samples, sound }) {
+            return samples.length / this.target.sampleRate(sound);
         },
         // Waits a little, since a slider or several fields can change in a row
         changeSettings(settings) {
-            const { item, encoder } = this;
+            const { item, target } = this;
             Object.assign(item, { settings, result: null, error: '', isPaused: true });
             if (this.player.playing !== 'old') {
                 this.player.stop();
             }
-            encoder.stop();
+            target.stop();
             clearTimeout(this.timer);
             this.timer = setTimeout(() => {
                 this.items.forEach((other) => { other.isPaused = false; });
-                this.work(encoder);
+                this.work(target);
             }, settingsPause);
         },
         matchVolume() {
-            const { samples, settings, sound } = this.item;
-            this.changeSettings({ ...settings, volume: matchingVolume(samples, SoundStore.samplesOf(sound.index)) });
+            this.changeSettings({ ...this.item.settings, volume: this.volumeOf(this.item) });
         },
         async toggle({ key }) {
             if (this.player.playing === key) {
@@ -256,8 +266,8 @@ export default {
             const { samples, settings, result, sound } = this.item;
             const wavs = {
                 old: () => SoundStore.wavOf(sound.index),
-                file: () => new DcsSound({ samples: toSamples(samples, settings.volume), address: 0, level: 0 }).toWav(),
-                new: () => result.toWav()
+                file: () => wavFile(toSamples(samples, settings.volume), this.target.sampleRate(sound)),
+                new: () => result.wav
             };
             try {
                 await this.player.play(key, wavs[key]());

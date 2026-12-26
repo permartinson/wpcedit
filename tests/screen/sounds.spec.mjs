@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { DCSExplorer } from 'dcsexplorer';
+import { Pin2151Explorer } from 'pin2151explorer';
 import { WPCEdit } from 'wpcedit';
 import { readZip } from '../../src/helpers/zip.js';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
@@ -350,7 +351,7 @@ test.describe('sounds from before DCS', () => {
   const status = (page) => page.getByRole('status');
   const openAll = (page) => openGame(page, upload(romName, readRom(romName)), upload('u18.rom', u18), upload('u15.rom', u15));
 
-  test('are added one file at a time, and can\'t be changed', async ({ page }) => {
+  test('are added one file at a time', async ({ page }) => {
     await openGame(page, upload(romName, readRom(romName)));
     await expect(page.getByText('up to three for a game: U14, U15 and U18')).toBeVisible();
     await addFiles(page, upload('u15.rom', u15));
@@ -358,7 +359,6 @@ test.describe('sounds from before DCS', () => {
     await addFiles(page, upload('u18.rom', u18));
     await expect(status(page)).toHaveText('1 track');
     await expect(page.getByRole('heading', { name: 'Track 01' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Import|Edit|Undo|Revert/ })).toHaveCount(0);
     await page.reload();
     await openSounds(page);
     await expect(page.getByRole('heading', { name: 'Track 01' })).toBeVisible();
@@ -366,7 +366,7 @@ test.describe('sounds from before DCS', () => {
 
   test('are listed, searched and played', async ({ page }) => {
     await openAll(page);
-    await expect(page.locator('.track')).toContainText('1.40 s, repeats from 0.94 s, 3 notes');
+    await expect(page.locator('.track')).toContainText('1.41 s, repeats from 0.95 s, 4 notes');
     await page.getByRole('combobox', { name: 'Play the part that repeats' }).selectOption('3 times');
     await page.getByRole('button', { name: 'Play track 01' }).click();
     await expect(status(page)).toHaveText('1 track');
@@ -379,32 +379,96 @@ test.describe('sounds from before DCS', () => {
     await expect(status(page)).toHaveText('1 sound found');
   });
 
-  test('can be tried with a song from Furnace', async ({ page }) => {
+  test('can be replaced with a song from Furnace', async ({ page }) => {
     await openAll(page);
     const exported = await download(page, 'Export track 01 to Furnace');
     const choose = async (file) => {
       const waiting = page.waitForEvent('filechooser');
-      await page.getByRole('button', { name: 'Try file from Furnace as track 01' }).click();
+      await page.getByRole('button', { name: 'Replace track 01 with a file from Furnace' }).click();
       await (await waiting).setFiles(file);
     };
-    const dialog = page.getByRole('dialog', { name: 'Try a song as track 01' });
+    const dialog = page.getByRole('dialog', { name: 'Replace track 01' });
     await choose(upload('same.fur', exported.bytes));
     await expect(dialog.getByRole('status')).toHaveText('The song is the same as in the game.');
     await expect(dialog.getByRole('button', { name: 'Play Your song in the game' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
 
     await choose(upload('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
     await expect(dialog.getByRole('status')).toHaveText(/^There is room for the song\. It takes \d+ bytes, and about [\d,]+ bytes are free for it\.$/);
-    await expect(dialog).toContainText('Changed: channel 1. The rest is as in the game.');
+    await expect(dialog).toContainText('Changed: channel 1. The rest is as in the sound ROMs from the start.');
     await dialog.getByRole('button', { name: 'Play Your song in the game' }).click();
     await expect(dialog.getByRole('button', { name: 'Stop Your song in the game' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Play Your song in the game' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(status(page)).toHaveText('Track 01 is replaced.');
+    const track = page.locator('.track');
+    await expect(track.locator('.changed')).toHaveText('changed');
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+
+    // The song that the game had can be put back
+    await choose(upload('same.fur', exported.bytes));
+    await expect(dialog.getByRole('status')).toHaveText(/^The song is the one that the game had from the start/);
+    await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(track.locator('.changed')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(status(page)).toHaveText('The last change is undone.');
+    await expect(track.locator('.changed')).toHaveCount(1);
 
     await choose(upload('other.fur', new Uint8Array(50)));
     await expect(dialog.getByRole('alert')).toHaveText('It isn\'t a song from Furnace, or it is damaged.');
+  });
+
+  test('can be replaced with sound files, and saved', async ({ page }) => {
+    await openAll(page);
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+    const waiting = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import sounds' }).click();
+    await (await waiting).setFiles([
+      upload('BC-412C.wav', makeWav({ seconds: 0.06 })), upload('BC-4000.wav', makeWav({ seconds: 0.08 })), upload('other.wav', makeWav({ seconds: 0.1 })),
+    ]);
+    const dialog = page.getByRole('dialog', { name: 'Import sounds' });
+    await expect(dialog.getByRole('alert')).toContainText('Left out: other.wav. The name of a file has to be the address of a sound in the game, such as BC-4000.wav.');
+    const replace = dialog.getByRole('button', { name: 'Replace 2 sounds' });
+    await expect(replace).toBeEnabled();
+    await expect(dialog.getByRole('status')).toHaveText(/^The new sound takes [\d,]+ bytes, and there is room for [\d,]+\.$/);
+    await expect(dialog.getByRole('slider')).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Play New sound in the ROM' }).click();
+    await expect(dialog.getByRole('button', { name: 'Play New sound in the ROM' })).toBeVisible();
+    await replace.click();
+    await expect(status(page)).toHaveText('2 sounds are replaced.');
+    await expect(page.locator('.sound-table .changed')).toHaveCount(2);
+
+    // They are still there when the app starts again
+    await page.reload();
+    await openSounds(page);
+    await expect(page.getByText('1 change', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+    await expect(page.locator('.sound-table .changed')).toHaveCount(2);
+
+    // A file that is too long
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace sound BC:412C' }).click();
+    await (await chooser).setFiles(upload('long.wav', makeWav({ seconds: 30 })));
+    const single = page.getByRole('dialog', { name: 'Replace sound BC:412C' });
+    await expect(single.getByRole('alert')).toHaveText(/^It is 30\.00 s long, and there is only room for [\d.]+ s\.$/);
+    await expect(single.getByRole('button', { name: 'Replace', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Replace sound ROMs' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Replace sound ROMs?' })).toContainText('The changes are lost');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
+    const { name, bytes } = await download(page, 'Save');
+    expect(name).toMatch(/\.zip$/);
+    const files = await readZip(bytes, () => true);
+    const find = (other) => files.find((file) => file.name === other)?.bytes;
+    const saved = Pin2151Explorer.load([find('u18.rom') ?? u18, find('u15.rom') ?? u15]);
+    expect(saved.changedFiles).toEqual([]);
+    expect(saved.files.every(({ checksum }) => checksum.isValid)).toBe(true);
+    expect(saved.tracks.get(1).sounds[0].duration).toBeCloseTo(0.06, 2);
   });
 
   test('are exported as WAV, to Furnace and as zip files', async ({ page }) => {

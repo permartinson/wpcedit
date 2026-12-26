@@ -526,7 +526,7 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   await expect(status).toHaveText('1 track');
   expect(await focusedName(page)).toBe('Export track 01 to Furnace');
 
-  await tabTo(page, 'Try file from Furnace as track 01');
+  await tabTo(page, 'Replace track 01 with a file from Furnace');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles(file('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('There is room for the song.');
@@ -535,7 +535,18 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   await expect(page.getByRole('button', { name: 'Stop Your song in the game' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
-  expect(await focusedName(page)).toBe('Try file from Furnace as track 01');
+  expect(await focusedName(page)).toBe('Replace track 01 with a file from Furnace');
+  const again = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await again).setFiles(file('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('There is room for the song.');
+  await tabTo(page, 'Replace');
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('Track 01 is replaced.');
+  expect(await focusedName(page)).toBe('Replace track 01 with a file from Furnace');
+  await tabTo(page, 'Undo', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('The last change is undone.');
   await tabTo(page, 'Export track list', { key: 'Shift+Tab' });
   await tabTo(page, 'Effects (1)', { key: 'Shift+Tab' });
   await page.keyboard.press('Enter');

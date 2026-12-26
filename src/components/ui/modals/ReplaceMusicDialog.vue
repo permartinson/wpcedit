@@ -3,7 +3,7 @@
         <ModalHeader
             :stepBtns="false"
             :closeBtn="true"
-            :title="`Try a song as track ${request?.track.name}`"
+            :title="`Replace track ${request?.track.name}`"
             titleId="try-music-title"
             @close="$emit('close')">
         </ModalHeader>
@@ -12,6 +12,7 @@
             <p v-if="error" class="body-sm error" role="alert">{{ error }}</p>
             <template v-if="result">
                 <p class="body-sm">{{ changedText }} {{ lengthText }}</p>
+                <p v-if="sharedText" class="body-sm">{{ sharedText }}</p>
                 <p v-if="result.next" class="body-sm">After it, the game goes on with track {{ result.next }}, which stays as it is.</p>
                 <template v-if="result.leftOut.length > 0">
                     <h3 class="label-md heading">Left out</h3>
@@ -23,11 +24,13 @@
                 <div class="listen">
                     <SoundButton v-for="{ key, name } in choices" :key="key" compact kind="" :name="name" :isPlaying="playing === key" @toggle="toggle(key)">{{ name }}</SoundButton>
                 </div>
-                <p class="body-sm">Nothing is changed in the sound ROMs. This only shows how the song would be in the game.</p>
             </template>
         </div>
         <ModalFooter>
-            <StandardButton size="small" @click="$emit('close')">Close</StandardButton>
+            <div class="button-container">
+                <StandardButton size="small" type="primary" :disabled="!result?.song" @click="replace">Replace</StandardButton>
+                <StandardButton size="small" @click="$emit('close')">Cancel</StandardButton>
+            </div>
         </ModalFooter>
     </BaseModal>
 </template>
@@ -39,9 +42,13 @@ import ModalHeader from './ModalHeader.vue';
 import ModalFooter from './ModalFooter.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 import SoundButton from '../sounds/SoundButton.vue';
+import store from '../../../stores/store.js';
+import { useSoundStore } from '../../../stores/soundStore.js';
 import { createSoundPlayer } from '../../../helpers/soundPlayer.js';
 import { formatDuration } from '../../../helpers/soundText.js';
 import { listText } from '../../../helpers/soundRoms.js';
+
+const SoundStore = useSoundStore(store);
 
 // The YM2151 has 8 channels, and the last number is for the sampled sounds
 const SAMPLES = 8;
@@ -49,10 +56,11 @@ const SAMPLES = 8;
 const sameLength = 0.1;
 const bytes = (number) => `${number.toLocaleString('en-US')} ${number === 1 ? 'byte' : 'bytes'}`;
 
-// Shows how a file from Furnace would be as music in a game from before DCS:
-// what is changed, what can't be used and how much space it takes
+// Replaces music in a game from before DCS with a file from Furnace. First it
+// shows what is changed, what can't be used and how much space it takes, and
+// plays it as the game would.
 export default {
-    name: 'TryMusicDialog',
+    name: 'ReplaceMusicDialog',
     components: {
         BaseModal,
         ModalHeader,
@@ -67,7 +75,7 @@ export default {
         // From createOlderSounds() in helpers/olderSoundsWorker.js
         sounds: Object
     },
-    emits: ['close'],
+    emits: ['close', 'replaced'],
     data() {
         return {
             // From readFurnace() in helpers/olderSounds.js, or null until it is ready
@@ -97,7 +105,9 @@ export default {
                 return 'Getting the song ready…';
             }
             if (this.isSame) {
-                return 'The song is the same as in the game.';
+                return result.song
+                    ? 'The song is the one that the game had from the start, so Replace puts it back.'
+                    : 'The song is the same as in the game.';
             }
             const { size, room, fits } = result;
             return fits
@@ -117,16 +127,21 @@ export default {
                 ...(channels.length > 0 ? [`${channels.length === 1 ? 'channel' : 'channels'} ${listText(channels)}`] : []),
                 ...(changed.includes(SAMPLES) ? ['the sampled sounds'] : [])
             ];
-            return `Changed: ${names.join(', and ')}. The rest is as in the game.`;
+            return `Changed: ${names.join(', and ')}. The rest is as in the sound ROMs from the start.`;
         },
         lengthText() {
             const { duration, oldDuration } = this.result;
             return Math.abs(duration - oldDuration) < sameLength ? '' : `The song is ${formatDuration(duration)} long, and the one in the game is ${formatDuration(oldDuration)}.`;
         },
+        // The other tracks that play the same music
+        sharedText() {
+            const others = (this.result.song?.tracks.length ?? 1) - 1;
+            return others > 0 ? `${others === 1 ? 'Another track plays' : `${others} other tracks play`} the same music, and ${others === 1 ? 'is' : 'are'} replaced too.` : '';
+        },
         choices() {
             return [
                 { key: 'old', name: 'Now in the game' },
-                ...(this.result.fits && !this.isSame ? [{ key: 'new', name: 'Your song in the game' }] : [])
+                ...(this.result.song ? [{ key: 'new', name: 'Your song in the game' }] : [])
             ];
         }
     },
@@ -168,10 +183,10 @@ export default {
             if (playing === key) {
                 return;
             }
-            const { track, file } = request;
+            const { track } = request;
             this.loading = key;
             try {
-                const wav = await (key === 'old' ? this.sounds.run('trackWav', track.number) : this.sounds.run('furnaceWav', track.number, file));
+                const wav = await (key === 'old' ? this.sounds.run('trackWav', track.number) : this.sounds.run('songWav', this.result.song));
                 // Something else can have been started, or the window closed
                 if (wav && this.loading === key && this.request === request) {
                     this.loading = null;
@@ -181,6 +196,17 @@ export default {
                 this.loading = null;
                 this.error = `The song can't be played: ${error.message}`;
             }
+        },
+        replace() {
+            const { result, request } = this;
+            this.stop();
+            try {
+                SoundStore.replaceMusic(result.song);
+            } catch (error) {
+                this.error = error.message;
+                return;
+            }
+            this.$emit('replaced', request.track);
         }
     }
 }
@@ -204,6 +230,10 @@ export default {
     flex-wrap: wrap;
     gap: var(--space-sm);
     margin-bottom: var(--space-md);
+}
+.button-container {
+    display: flex;
+    gap: var(--space-md);
 }
 .error {
     color: var(--accent);

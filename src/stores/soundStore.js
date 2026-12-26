@@ -3,18 +3,20 @@ import { DCSExplorer, EncodedSound, formatAddress, formatTrackNumber } from 'dcs
 import { Pin2151Explorer } from 'pin2151explorer';
 import { get, set } from './idb.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
+import { makeOlderChanges } from '../helpers/olderChanges.js';
 import { fileNameOf } from '../helpers/romFiles.js';
 
 // The sound ROMs of the opened game, as [{ path, bytes }], and the Rom from
-// DCSExplorer.load() when all of them are there. They are kept outside the
-// store's state, so that Vue doesn't make the data reactive.
-// The sounds of games from before DCS are read in helpers/olderSounds.js
-// instead, and can't be changed.
+// DCSExplorer.load() or Pin2151Explorer.load() when all of them are there. They
+// are kept outside the store's state, so that Vue doesn't make the data
+// reactive. For games from before DCS the changes are made here, but most of
+// the reading is in helpers/olderSounds.js, since it takes longer.
 let soundFiles = [];
 let sounds = null;
 // The changes to the sounds and tracks, in order. Each is a list of what was
 // changed together: new sounds as { index, bytes }, and tracks as
-// { track, steps } with the number of the track.
+// { track, steps } with the number of the track. For games from before DCS they
+// are as in helpers/olderChanges.js.
 let changes = [];
 
 // How many sounds are read between the pauses that let the browser draw
@@ -24,6 +26,20 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 // A new sound as edit() wants it. Only the bytes are used, and they are what
 // is kept in the browser.
 const storedSound = (bytes) => new EncodedSound({ bytes, samples: new Int16Array(0), address: 0, level: 0, highCut: 0 });
+
+// Makes the changes on the sound ROMs as they were loaded. Throws if one of
+// them can't be made.
+function makeDcsChanges(rom, wanted) {
+    rom.sounds.revert();
+    rom.tracks.revert();
+    wanted.flat().forEach(({ index, bytes, track, steps }) => {
+        if (steps) {
+            rom.tracks.edit(track, steps);
+        } else {
+            rom.sounds.edit(index, storedSound(bytes));
+        }
+    });
+}
 
 const noFiles = () => ({ system: 'dcs', files: [], missing: [], needsFirst: false, soundName: '' });
 
@@ -88,11 +104,7 @@ export const useSoundStore = defineStore('soundStore', {
             this.isReady = false;
             if (files.length > 0 && !described.needsFirst && described.missing.length === 0) {
                 try {
-                    if (described.system === 'dcs') {
-                        sounds = DCSExplorer.load(this.originalFiles());
-                    } else {
-                        Pin2151Explorer.load(this.originalFiles());
-                    }
+                    sounds = (described.system === 'dcs' ? DCSExplorer : Pin2151Explorer).load(this.originalFiles());
                     this.isReady = true;
                 } catch (error) {
                     this.error = error.message;
@@ -141,6 +153,13 @@ export const useSoundStore = defineStore('soundStore', {
             this.replay([...changes, [{ track: number, steps }]]);
             this.saveChanges();
         },
+        // Replaces the music of a track in a game from before DCS, as one change.
+        // `song` is from readFurnace() in helpers/olderSounds.js. Throws if it
+        // doesn't fit.
+        replaceMusic(song) {
+            this.replay([...changes, [song]]);
+            this.saveChanges();
+        },
         // Takes back the last change
         undo() {
             this.replay(changes.slice(0, -1));
@@ -156,17 +175,7 @@ export const useSoundStore = defineStore('soundStore', {
             if (!sounds) {
                 return;
             }
-            const make = (list) => {
-                sounds.sounds.revert();
-                sounds.tracks.revert();
-                list.flat().forEach(({ index, bytes, track, steps }) => {
-                    if (steps) {
-                        sounds.tracks.edit(track, steps);
-                    } else {
-                        sounds.sounds.edit(index, storedSound(bytes));
-                    }
-                });
-            };
+            const make = (list) => (this.system === 'dcs' ? makeDcsChanges : makeOlderChanges)(sounds, list);
             try {
                 make(wanted);
                 changes = wanted;
@@ -187,9 +196,14 @@ export const useSoundStore = defineStore('soundStore', {
         originalFiles() {
             return soundFiles.map(({ bytes }) => bytes);
         },
-        // The sound as samples, without the frame where it fades out
+        // The changes, for the workers
+        madeChanges() {
+            return changes;
+        },
+        // The sound as samples. DCS sounds are without the frame where they fade out.
         samplesOf(index) {
-            return sounds?.sounds.get(index)?.samples.slice(0, -240) ?? null;
+            const samples = sounds?.sounds.get(index)?.samples ?? null;
+            return this.system === 'dcs' ? samples?.slice(0, -240) ?? null : samples;
         },
         // The sounds as [{ index, name, duration, size, room, tracks,
         // trackNames, isLooped, isEdited }]. Reading them takes a moment, so there are pauses.

@@ -115,7 +115,7 @@ describe('the sounds from before DCS', () => {
     expect(tracks.map(({ name, kind, hasNotes, isPlayable }) => [name, kind, hasNotes, isPlayable])).toEqual([
       ['01', 'music', true, true], ['04', 'effect', false, true], ['05', 'speech', false, true],
     ]);
-    expect(tracks[0].about).toMatch(/^1\.40 s, repeats from 0\.94 s, 3 notes$/);
+    expect(tracks[0].about).toMatch(/^1\.41 s, repeats from 0\.95 s, 4 notes$/);
     expect(tracks[0].parts).toMatchObject([{ items: [{ name: 'BC:412C', note: '4 times' }] }]);
     expect(sounds.map(({ name, trackNames }) => [name, trackNames])).toEqual([['BC:4000', ['05']], ['BC:412C', ['01']], ['BC:42BC', ['04']]]);
     expect(searchTracks(tracks, '42bc').map(({ name }) => name)).toEqual(['04']);

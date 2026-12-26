@@ -82,6 +82,7 @@ const knownViolations = {
   'sounds from before DCS, tracks': [],
   'sounds from before DCS, changed.fur': [],
   'sounds from before DCS, damaged.fur': [],
+  'sounds from before DCS, import': [],
   'sounds from before DCS, list': [],
   'settings': [],
   'settings, license': [],
@@ -410,7 +411,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
       ['damaged.fur', [1, 2, 3], 'It isn\'t a song from Furnace'],
     ]) {
       const chooser = page.waitForEvent('filechooser');
-      await page.getByRole('button', { name: 'Try file from Furnace as track 01' }).click();
+      await page.getByRole('button', { name: 'Replace track 01 with a file from Furnace' }).click();
       await (await chooser).setFiles(file(name, bytes));
       await expect(page.getByRole('dialog')).toContainText(text);
       await check(page, `sounds from before DCS, ${name}`);
@@ -419,6 +420,13 @@ test.describe('every view passes axe, apart from the known problems', () => {
     }
     await page.getByRole('button', { name: /^Sounds \(/ }).click();
     await expect(page.locator('.sound-table tbody tr')).toHaveCount(3);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Replace sound BC:412C' }).click();
+    await (await chooser).setFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: makeWav({ seconds: 0.05 }) });
+    await expect(page.getByRole('dialog').getByRole('status')).toContainText('The new sound takes');
+    await check(page, 'sounds from before DCS, import');
+    await page.getByRole('dialog').getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(page.locator('.sound-table .changed')).toHaveCount(1);
     await check(page, 'sounds from before DCS, list');
   });
 

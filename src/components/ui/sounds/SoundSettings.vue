@@ -6,38 +6,40 @@
             <span class="body-sm value">{{ decibels(settings.volume) }}</span>
             <StandardButton size="small" @click="$emit('matchVolume')">Match the old sound</StandardButton>
         </div>
-        <div class="setting">
-            <label class="label-md" for="sound-treble">Treble up to</label>
-            <select id="sound-treble" class="field body-sm" :value="settings.highCut" @change="update({ highCut: Number($event.target.value) })">
-                <option :value="0">Automatic</option>
-                <option v-for="cut in highCuts" :key="cut.value" :value="cut.value">{{ cut.label }}</option>
-            </select>
-        </div>
-        <p class="body-sm help">Everything shares the same space in the ROM. Less treble leaves more for the rest, so it gets less noise.</p>
-
-        <details>
-            <summary class="label-md">Parts of the sound{{ settings.sections.length > 0 ? ` (${settings.sections.length})` : '' }}</summary>
-            <p class="body-sm help">Give a part of the sound better quality than the rest, or worse with a negative number. The times are in seconds.</p>
-            <fieldset v-for="(section, index) in settings.sections" :key="index" class="section">
-                <legend class="visually-hidden">Part {{ index + 1 }}</legend>
-                <label v-for="field in sectionFields" :key="field.key" class="body-sm">{{ field.name }}
-                    <input class="field number" type="number" :min="field.min" :max="field.max ?? duration.toFixed(2)" :step="field.step" :value="section[field.key]" @change="updateSection(index, field.key, $event.target.valueAsNumber)">
-                </label>
-                <StandardButton size="small" :aria-label="`Remove part ${index + 1}`" @click="removeSection(index)">Remove</StandardButton>
-            </fieldset>
-            <StandardButton ref="add" size="small" @click="addSection">Add a part</StandardButton>
-        </details>
-
-        <details>
-            <summary class="label-md">Frequencies{{ changedBands > 0 ? ` (${changedBands} changed)` : '' }}</summary>
-            <p class="body-sm help">Give some of the frequencies better quality than the others, or worse with a negative number. This doesn't make them louder.</p>
-            <div v-for="(band, index) in bands" :key="index" class="setting band">
-                <label class="body-sm" :for="`sound-band-${index}`">{{ band.name }}</label>
-                <input :id="`sound-band-${index}`" type="range" min="-12" max="12" step="1" :value="settings.bandQuality[index]" :aria-valuetext="decibels(settings.bandQuality[index])" @change="updateBand(index, Number($event.target.value))">
-                <span class="body-sm value">{{ decibels(settings.bandQuality[index]) }}</span>
+        <template v-if="hasTone">
+            <div class="setting">
+                <label class="label-md" for="sound-treble">Treble up to</label>
+                <select id="sound-treble" class="field body-sm" :value="settings.highCut" @change="update({ highCut: Number($event.target.value) })">
+                    <option :value="0">Automatic</option>
+                    <option v-for="cut in highCuts" :key="cut.value" :value="cut.value">{{ cut.label }}</option>
+                </select>
             </div>
-        </details>
-        <StandardButton class="reset" size="small" :disabled="isAutomatic" @click="$emit('change', automaticSettings())">Automatic settings</StandardButton>
+            <p class="body-sm help">Everything shares the same space in the ROM. Less treble leaves more for the rest, so it gets less noise.</p>
+
+            <details>
+                <summary class="label-md">Parts of the sound{{ settings.sections.length > 0 ? ` (${settings.sections.length})` : '' }}</summary>
+                <p class="body-sm help">Give a part of the sound better quality than the rest, or worse with a negative number. The times are in seconds.</p>
+                <fieldset v-for="(section, index) in settings.sections" :key="index" class="section">
+                    <legend class="visually-hidden">Part {{ index + 1 }}</legend>
+                    <label v-for="field in sectionFields" :key="field.key" class="body-sm">{{ field.name }}
+                        <input class="field number" type="number" :min="field.min" :max="field.max ?? duration.toFixed(2)" :step="field.step" :value="section[field.key]" @change="updateSection(index, field.key, $event.target.valueAsNumber)">
+                    </label>
+                    <StandardButton size="small" :aria-label="`Remove part ${index + 1}`" @click="removeSection(index)">Remove</StandardButton>
+                </fieldset>
+                <StandardButton ref="add" size="small" @click="addSection">Add a part</StandardButton>
+            </details>
+
+            <details>
+                <summary class="label-md">Frequencies{{ changedBands > 0 ? ` (${changedBands} changed)` : '' }}</summary>
+                <p class="body-sm help">Give some of the frequencies better quality than the others, or worse with a negative number. This doesn't make them louder.</p>
+                <div v-for="(band, index) in bands" :key="index" class="setting band">
+                    <label class="body-sm" :for="`sound-band-${index}`">{{ band.name }}</label>
+                    <input :id="`sound-band-${index}`" type="range" min="-12" max="12" step="1" :value="settings.bandQuality[index]" :aria-valuetext="decibels(settings.bandQuality[index])" @change="updateBand(index, Number($event.target.value))">
+                    <span class="body-sm value">{{ decibels(settings.bandQuality[index]) }}</span>
+                </div>
+            </details>
+            <StandardButton class="reset" size="small" :disabled="isAutomatic" @click="$emit('change', automaticSettings())">Automatic settings</StandardButton>
+        </template>
     </div>
 </template>
 
@@ -54,6 +56,8 @@ export default {
   },
   props: {
     settings: Object,
+    // Whether there are more settings than the volume
+    hasTone: Boolean,
     // The length of the new sound in seconds
     duration: Number
   },

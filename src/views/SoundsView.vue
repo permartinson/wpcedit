@@ -25,20 +25,14 @@
                             <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
                         </div>
                     </div>
-                    <div class="changes">
-                        <StandardButton size="small" @click="chooseImport(null)">Import sounds</StandardButton>
-                        <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
-                        <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
-                        <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
-                        <input ref="importFiles" class="visually-hidden" type="file" accept="audio/*,.wav,.mp3" :multiple="importTo === null" tabindex="-1" aria-hidden="true" @change="importChosen">
-                    </div>
+                    <SoundChanges ref="changes" @chosen="importChosen" @done="done = $event"></SoundChanges>
                     <div class="search">
                         <p class="label-sm">Search</p>
                         <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
                     </div>
                     <p class="label-md status" role="status">{{ statusText }}</p>
                     <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @edit="editTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
-                    <SoundTable v-else canReplace :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
+                    <SoundTable v-else canReplace :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="$refs.changes.choose($event)"></SoundTable>
                 </template>
             </div>
         </div>
@@ -78,6 +72,7 @@
     import EditTrackDialog from '../components/ui/modals/EditTrackDialog.vue';
     import ImportSoundsDialog from '../components/ui/modals/ImportSoundsDialog.vue';
     import OlderSounds from '../components/ui/sounds/OlderSounds.vue';
+    import SoundChanges from '../components/ui/sounds/SoundChanges.vue';
     import SoundRomLoader from '../components/ui/sounds/SoundRomLoader.vue';
     import SoundTable from '../components/ui/sounds/SoundTable.vue';
     import TrackList from '../components/ui/sounds/TrackList.vue';
@@ -113,6 +108,7 @@
         EditTrackDialog,
         ImportSoundsDialog,
         OlderSounds,
+        SoundChanges,
         SoundRomLoader,
         SoundTable,
         TrackList
@@ -132,8 +128,6 @@
           alert: '',
           // { done, count, name } while everything is exported, or null
           progress: null,
-          // The sound that the file field is for, or null for several files
-          importTo: null,
           // { files, sound } while the import window is open, or null
           importing: null,
           // The track that is edited, or null
@@ -184,7 +178,7 @@
         isOlder() {
           return this.files.length > 0 ? this.system === 'before-dcs' : findGame(this.game?.number)?.sound === 'before-dcs';
         },
-        // The older sounds have a list of their own, and can't be changed
+        // The older sounds have a view of their own
         isReadyToChange() {
           return this.isReady && this.system === 'dcs';
         },
@@ -255,19 +249,9 @@
             this.sounds = markRaw(sounds);
           }
         },
-        // Opens the file field, for one sound or for files named as sounds
-        async chooseImport(sound) {
-          this.importTo = sound;
-          await this.$nextTick();
-          this.$refs.importFiles.value = '';
-          this.$refs.importFiles.click();
-        },
-        importChosen(event) {
-          const files = [...event.target.files];
-          if (files.length > 0) {
-            this.player.stop();
-            this.importing = markRaw({ files, sound: this.importTo });
-          }
+        importChosen(request) {
+          this.player.stop();
+          this.importing = markRaw(request);
         },
         soundsReplaced(names) {
           this.importing = null;
@@ -280,14 +264,6 @@
         trackChanged({ name }) {
           this.editing = null;
           this.done = `Track ${name} is changed.`;
-        },
-        undo() {
-          SoundStore.undo();
-          this.done = 'The last change is undone.';
-        },
-        revertAll() {
-          SoundStore.revertAll();
-          this.done = 'All changes are undone.';
         },
         async addFiles(files) {
           let result;
@@ -462,22 +438,6 @@
 .exports {
     display: flex;
     gap: var(--space-sm);
-}
-.changes {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-sm) var(--space-md);
-    margin-top: var(--space-md);
-}
-/* The file field is opened with the buttons, as in the Strings view */
-.visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
 }
 .search {
     max-width: 44rem;

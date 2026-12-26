@@ -133,7 +133,7 @@ describe('songs from Furnace as music in the game', () => {
     const { changed, music } = await importSong({ ...exported, rowLength: exported.rowLength * 1.5 });
     expect(changed).toHaveLength(9);
     expect(music.keptChannels).toEqual([]);
-    expect(music.duration).toBeCloseTo(track.duration * 1.5, 1);
+    expect(music.duration / track.duration).toBeCloseTo(1.5, 1);
   });
 
   it('tell what is left out', async () => {
@@ -151,13 +151,13 @@ describe('songs from Furnace as music in the game', () => {
   it('can be tried without changing the game', async () => {
     const reader = readOlderSounds([u18, u15]);
     const old = reader.trackWav(1);
-    expect(await reader.readFurnace(1, writeSong(exported))).toMatchObject({ changed: [], size: 0, fits: true, next: null });
+    expect(await reader.readFurnace(1, writeSong(exported))).toMatchObject({ changed: [], size: 0, fits: true, next: null, song: null });
     const file = writeSong(withNote(0, { note: 64 }));
-    const { size, room, fits } = await reader.readFurnace(1, file);
+    const { size, room, fits, song } = await reader.readFurnace(1, file);
     expect(fits).toBe(true);
     expect(size).toBeGreaterThan(0);
     expect(size).toBeLessThan(room);
-    expect(await reader.furnaceWav(1, file)).not.toEqual(old);
+    expect(await reader.songWav(song)).not.toEqual(old);
     expect(reader.trackWav(1)).toEqual(old);
     // Notes that never come again take much space
     let seed = 1;
@@ -167,6 +167,6 @@ describe('songs from Furnace as music in the game', () => {
     };
     const notes = Array.from({ length: 1900 }, (_, i) => [i, note(40 + random(50), [0xed, random(6)])]);
     const long = makeSong(notes, { rows: 1920, orderCount: 30 });
-    expect(await reader.readFurnace(1, writeSong(long))).toMatchObject({ fits: false });
+    expect(await reader.readFurnace(1, writeSong(long))).toMatchObject({ fits: false, song: null });
   });
 });

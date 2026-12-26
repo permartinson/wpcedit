@@ -501,7 +501,7 @@ export function trackToFurnace(rom, track, { title }) {
     writeSettings(complete(settings), fmCells[0], layout);
 
     const samples = new Map();
-    const usedSounds = [...new Set(sounds.map(({ sound }) => sound))].map((index) => ({ index, sound: rom.sounds.get(index) })).filter(({ sound }) => sound);
+    const usedSounds = [...new Set(sounds.map(({ sound }) => sound))].map((index) => ({ index, sound: rom.sounds.get(index), name: soundName(rom.sounds.info(index)) })).filter(({ sound }) => sound);
     const fmInstruments = instruments.used;
     usedSounds.forEach(({ index }, i) => samples.set(index, fmInstruments.length + i));
     const soundKinds = ['sampled', 'speech'].filter((kind) => sounds.some((sound) => sound.kind === kind));
@@ -525,12 +525,13 @@ export function trackToFurnace(rom, track, { title }) {
         channels: cells.map(({ list }) => list),
         chipVolumes: ['ym2151', ...soundKinds].map((kind) => chipVolumes[kind]),
         effectColumns: cells.map(({ effectColumns }) => Math.min(MAX_EFFECTS, effectColumns)),
-        instruments: [...fmInstruments, ...usedSounds.map(({ sound }, i) => ({ name: soundName(sound), sample: i }))],
-        samples: usedSounds.map(({ sound }) => ({ name: soundName(sound), sampleRate: sound.sampleRate, samples: sound.samples })),
+        instruments: [...fmInstruments, ...usedSounds.map(({ name }, i) => ({ name, sample: i }))],
+        samples: usedSounds.map(({ sound, name }) => ({ name, sampleRate: sound.sampleRate, samples: sound.samples })),
     };
 }
 
-const soundName = ({ kind, address }) => {
-    const text = address.toString(16).toUpperCase().padStart(6, '0');
+// Without what has been moved by a change
+const soundName = ({ kind, originalAddress }) => {
+    const text = originalAddress.toString(16).toUpperCase().padStart(6, '0');
     return `${kind === 'speech' ? 'Speech' : 'Sound'} ${text.slice(0, 2)}:${text.slice(2)}`;
 };

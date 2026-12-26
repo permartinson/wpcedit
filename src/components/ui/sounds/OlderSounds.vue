@@ -12,6 +12,7 @@
                     <StandardButton size="small" :aria-disabled="isBusy" @click="exportTrackList">Export track list</StandardButton>
                 </div>
             </div>
+            <SoundChanges ref="changes" @chosen="importChosen" @done="done = $event"></SoundChanges>
             <div class="fields">
                 <div class="search">
                     <p class="label-sm">Search</p>
@@ -26,11 +27,12 @@
                 <p class="label-md" role="status">{{ statusText }}</p>
                 <StandardButton v-if="isBusy" ref="stop" size="small" @click="stopExport">Stop</StandardButton>
             </div>
-            <SoundTable v-if="shown === 'sounds'" :sounds="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @export="exportSound"></SoundTable>
+            <SoundTable v-if="shown === 'sounds'" canReplace :sounds="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @export="exportSound" @replace="$refs.changes.choose($event)"></SoundTable>
             <TrackList v-else :tracks="found" :playing="playing" :isBusy="isBusy" @toggle="toggleSound" @toggleTrack="toggleTrack" @export="exportTrack" @exportFurnace="exportFurnace" @importFurnace="chooseFurnace" @exportParts="exportParts"></TrackList>
             <input ref="furnaceFile" class="visually-hidden" type="file" accept=".fur" tabindex="-1" aria-hidden="true" @change="furnaceChosen">
         </template>
-        <TryMusicDialog :request="trying" :sounds="toPlay" @close="trying = null"></TryMusicDialog>
+        <ReplaceMusicDialog :request="replacing" :sounds="toPlay" @close="replacing = null" @replaced="musicReplaced"></ReplaceMusicDialog>
+        <ImportSoundsDialog :request="importing" :sounds="lists?.sounds ?? []" @close="importing = null" @replaced="soundsReplaced"></ImportSoundsDialog>
         <AlertDialog :show="alert !== ''" title="Sounds" @cancel="alert = ''">
             <p class="body-sm">{{ alert }}</p>
             <div class="alert-footer">
@@ -42,13 +44,16 @@
 
 <script>
 import { markRaw } from 'vue';
+import { storeToRefs } from 'pinia';
 import AlertDialog from '../modals/AlertDialog.vue';
+import ImportSoundsDialog from '../modals/ImportSoundsDialog.vue';
+import ReplaceMusicDialog from '../modals/ReplaceMusicDialog.vue';
 import SelectInput from '../inputs/SelectInput.vue';
+import SoundChanges from './SoundChanges.vue';
 import SoundTable from './SoundTable.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 import TextInput from '../inputs/TextInput.vue';
 import TrackList from './TrackList.vue';
-import TryMusicDialog from '../modals/TryMusicDialog.vue';
 import store from '../../../stores/store.js';
 import { useSoundStore } from '../../../stores/soundStore.js';
 import { saveDataAsFile, saveZipAsFile, textFile } from '../../../helpers/export.js';
@@ -70,12 +75,14 @@ export default {
     name: 'OlderSounds',
     components: {
         AlertDialog,
+        ImportSoundsDialog,
+        ReplaceMusicDialog,
         SelectInput,
+        SoundChanges,
         SoundTable,
         StandardButton,
         TextInput,
-        TrackList,
-        TryMusicDialog
+        TrackList
     },
     props: {
         // What the exported files are named after
@@ -93,26 +100,46 @@ export default {
             loading: null,
             // A text about what is exported, or null
             exporting: null,
-            // { track, file, name } for the window that tries a file from Furnace, or null
-            trying: null,
+            // { track, file, name } for the window that replaces music, or null
+            replacing: null,
+            // { files, sound } for the window that imports sounds, or null
+            importing: null,
             // What just happened, for the status text
             done: '',
             alert: ''
         };
     },
+    setup() {
+        const { soundRevision } = storeToRefs(SoundStore);
+        return { soundRevision };
+    },
     created() {
-        // One worker each, so that the user can listen during a long export
+        // One worker each, so that the user can listen during a long export,
+        // and the lists can be read while something is played
         const files = SoundStore.originalFiles();
-        this.toPlay = createOlderSounds(files);
-        this.toExport = createOlderSounds(files);
+        [this.toPlay, this.toExport, this.toRead] = Array.from({ length: 3 }, () => createOlderSounds(files, SoundStore.madeChanges()));
         this.readLists();
     },
     beforeUnmount() {
         this.player.stop();
         this.toPlay.close();
         this.toExport.close();
+        this.toRead.close();
     },
     watch: {
+        // The lists stay while they are read again, so that nothing jumps
+        soundRevision() {
+            this.player.stop();
+            this.loading = null;
+            if (this.isBusy) {
+                this.stopExport();
+            }
+            for (const worker of [this.toPlay, this.toExport, this.toRead]) {
+                worker.stop();
+                worker.setChanges(SoundStore.madeChanges());
+            }
+            this.readLists();
+        },
         query() {
             this.done = '';
         },
@@ -163,10 +190,13 @@ export default {
     },
     methods: {
         async readLists() {
-            const lists = await this.read(this.toPlay, 'lists');
+            const lists = await this.read(this.toRead, 'lists');
             if (lists) {
+                const isFirst = this.lists === null;
                 this.lists = markRaw(lists);
-                this.shown = this.kinds.find(({ items }) => items.length > 0)?.key ?? 'music';
+                if (isFirst) {
+                    this.shown = this.kinds.find(({ items }) => items.length > 0)?.key ?? 'music';
+                }
             }
         },
         setLoops({ value }) {
@@ -183,21 +213,36 @@ export default {
             }
         },
         chooseFurnace(track) {
-            this.tryAs = track;
+            this.replaceTrack = track;
             this.$refs.furnaceFile.click();
         },
         async furnaceChosen({ target }) {
             const [file] = target.files;
-            const track = this.tryAs;
+            const track = this.replaceTrack;
             if (file) {
-                this.player.stop();
-                this.toPlay.stop();
-                this.loading = null;
-                this.done = '';
-                this.trying = markRaw({ track, name: file.name, file: new Uint8Array(await file.arrayBuffer()) });
+                this.stopPlaying();
+                this.replacing = markRaw({ track, name: file.name, file: new Uint8Array(await file.arrayBuffer()) });
             }
             // So that the same file can be chosen again
             target.value = '';
+        },
+        stopPlaying() {
+            this.player.stop();
+            this.toPlay.stop();
+            this.loading = null;
+            this.done = '';
+        },
+        musicReplaced({ name }) {
+            this.replacing = null;
+            this.done = `Track ${name} is replaced.`;
+        },
+        importChosen(request) {
+            this.stopPlaying();
+            this.importing = markRaw(request);
+        },
+        soundsReplaced(names) {
+            this.importing = null;
+            this.done = names.length === 1 ? `Sound ${names[0]} is replaced.` : `${names.length} sounds are replaced.`;
         },
         toggleSound(index) {
             return this.toggle(index, 'the sound', 'soundWav', [index]);
@@ -207,10 +252,7 @@ export default {
         },
         async toggle(key, name, method, args) {
             const { playing } = this;
-            this.player.stop();
-            this.toPlay.stop();
-            this.loading = null;
-            this.done = '';
+            this.stopPlaying();
             if (playing === key) {
                 return;
             }

@@ -33,8 +33,9 @@ function makeRom(game) {
   const u18 = new Uint8Array(SIZE);
   const u15 = new Uint8Array(SIZE);
   writeProgram(u18, game.tempo ?? 0x40);
-  // Space for new music
+  // Space for new music and sounds
   u18.fill(0xff, EMPTY_START + FIXED, EMPTY_END + FIXED);
+  u15.fill(0xff, PART_SIZE, 2 * PART_SIZE);
 
   let next = FIRST_FREE;
   const add = (bytes) => {
@@ -156,14 +157,14 @@ const C4 = 0x3e;
 const A4 = 0x4a;
 const recording = (count, value) => Array(count).fill(value);
 
-// Track 01 is music: C4, and then A4 and a sound that repeat. Track 04 is an
+// Track 01 is music: C4 and A4, and then A4 and a sound that repeat. Track 04 is an
 // effect with another sound, and 05 is speech.
 export function makeOlderSoundRoms({ version = 1 } = {}) {
   return makeRom({
     commands: [[0, 0], [1, 0], [0, 0], [0, 0], [4, 0], [7, 0]],
     music: [{
-      0: music(chooseInstrument(), note(C4, 40), loop(0), note(A4, 40), endLoop()),
-      8: music(playSample(0, 40), loop(0), playSample(0, 40), endLoop()),
+      0: music(chooseInstrument(), note(C4, 40), note(A4, 40), loop(0), note(A4, 40), endLoop()),
+      8: music(playSample(0, 40), playSample(0, 40), loop(0), playSample(0, 40), endLoop()),
     }],
     effects: [{ 8: effect(playSample(1, 100), end()) }],
     samples: [recording(400, 0x90), recording(800 + version, 0x70)],

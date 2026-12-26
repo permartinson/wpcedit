@@ -31,7 +31,7 @@ function isSame(some, others, describe) {
 function findSamples(rom, { samples }) {
     const indexes = new Map(Array.from({ length: rom.sounds.count }, (_, index) => {
         const info = rom.sounds.info(index);
-        return [info && formatAddress(info.address), { index, kind: info?.kind }];
+        return [info && formatAddress(info.originalAddress), { index, kind: info?.kind }];
     }));
     return samples.map(({ name }) => ({ name, ...indexes.get(name.trim().split(/\s+/).at(-1)?.toUpperCase()) }));
 }

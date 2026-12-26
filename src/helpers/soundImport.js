@@ -1,5 +1,7 @@
-// Reads sound files and prepares them for the encoder in DCSExplorer.js
+// Reads sound files and prepares them for the encoders in DCSExplorer.js and
+// Pin2151Explorer.js
 import { SAMPLE_RATE } from 'dcsexplorer';
+import { soundFileName } from './soundText.js';
 
 // Longer files are most likely chosen by mistake, and take minutes to encode
 export const longestSeconds = 120;
@@ -43,11 +45,10 @@ export function sectionsProblem(sections) {
 }
 
 // Reads a sound file that the browser can play, as a Float32Array with one
-// channel and 31,250 samples per second. Throws an error with a text for the
-// user.
-export async function readSoundFile(file) {
+// channel. Throws an error with a text for the user.
+export async function readSoundFile(file, sampleRate) {
     const data = await file.arrayBuffer();
-    const context = new OfflineAudioContext(1, 1, SAMPLE_RATE);
+    const context = new OfflineAudioContext(1, 1, sampleRate);
     let buffer;
     try {
         buffer = await context.decodeAudioData(data);
@@ -87,15 +88,17 @@ export function matchingVolume(sound, samples) {
     return Math.round(20 * Math.log10(wanted / own)) / 2;
 }
 
+const withoutExtension = (name) => name.replace(/\.[^.]*$/, '');
+
 // Finds which sound each file is for, by its name: the address, such as
-// 12B4EC.wav. Returns { found: [{ file, sound }], unknown: [file] }. When
+// 12B4EC.wav or BC-412C.wav, as they are exported. Returns { found: [{ file, sound }], unknown: [file] }. When
 // there are several files for a sound, the last one counts.
 export function matchFiles(files, sounds) {
-    const byName = new Map(sounds.filter(({ size }) => size !== undefined).map((sound) => [sound.name, sound]));
+    const byName = new Map(sounds.filter(({ size }) => size !== undefined).map((sound) => [withoutExtension(soundFileName(sound.name)), sound]));
     const found = new Map();
     const unknown = [];
     for (const file of files) {
-        const sound = byName.get(file.name.replace(/\.[^.]*$/, '').trim().toUpperCase());
+        const sound = byName.get(withoutExtension(file.name).trim().toUpperCase());
         if (sound) {
             found.set(sound.index, { file, sound });
         } else {
@@ -106,8 +109,8 @@ export function matchFiles(files, sounds) {
 }
 
 // About the length of a new sound, or an empty text if it is the same.
-// Sounds are stored in frames of 7.68 ms, so small differences don't count.
-export function lengthText(oldDuration, newDuration, isLooped) {
+// DCS sounds are stored in frames of 7.68 ms, so small differences don't count.
+export function lengthText(oldDuration, newDuration, { isLooped, canEdit }) {
     const difference = newDuration - oldDuration;
     if (Math.abs(difference) < 0.02) {
         return '';
@@ -116,7 +119,8 @@ export function lengthText(oldDuration, newDuration, isLooped) {
     if (isLooped) {
         return `The new sound is ${amount}. It repeats, so it may get out of step with other sounds.`;
     }
-    return difference > 0
-        ? `The new sound is ${amount}. The tracks don't wait for it, so the end may be cut off. The times can be changed with Edit in the list of tracks.`
-        : `The new sound is ${amount}. The tracks don't change, so there may be silence after it. The times can be changed with Edit in the list of tracks.`;
+    const about = difference > 0
+        ? 'The tracks don\'t wait for it, so the end may be cut off.'
+        : 'The tracks don\'t change, so there may be silence after it.';
+    return `The new sound is ${amount}. ${about}${canEdit ? ' The times can be changed with Edit in the list of tracks.' : ''}`;
 }
