@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Added
 - New characters, such as Å, Ä and Ö, can be added to the game's fonts with "Add characters" in "Sprites and fonts". The app suggests what they look like from the letters of each font, and shows which fonts have room and how much space it takes. The new characters can be drawn again in Aseprite, and adding them can be undone.
 - The fonts for texts show the code and the character of each picture, how many characters they have, and whether there is room for more.
@@ -299,7 +301,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/permartinson/wpcedit/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/permartinson/wpcedit/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/permartinson/wpcedit/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/permartinson/wpcedit/compare/v0.15.0...v0.16.0
