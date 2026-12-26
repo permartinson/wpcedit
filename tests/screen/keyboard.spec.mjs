@@ -546,6 +546,8 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await focusedName(page)).toBe('Replace track 01 with a file from Furnace');
   const again = page.waitForEvent('filechooser');
+  // Playwright needs a moment to start listening for the file dialog
+  await pageIsStill(page);
   await page.keyboard.press('Enter');
   await (await again).setFiles(file('changed.fur', readFileSync(join(import.meta.dirname, '../files/saved-by-furnace.fur'))));
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('There is room for the song.');
