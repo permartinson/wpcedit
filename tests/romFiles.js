@@ -13,3 +13,12 @@ export const romFiles = existsSync(romFolder)
 export function readRom(name) {
   return new Uint8Array(readFileSync(join(romFolder, name)));
 }
+
+/**
+ * The ROM files of one part (1, 2, 3 ...). A slow test file is split into
+ * several, which take their part of the ROMs each, so that Vitest runs them
+ * at the same time.
+ */
+export function romFilesOfPart(part, parts) {
+  return romFiles.filter((_, n) => n % parts === part - 1);
+}

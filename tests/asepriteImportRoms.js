@@ -1,6 +1,6 @@
 /**
  * The Aseprite import of every ROM (phase F.3), shared by the test files
- * asepriteImportRoms1-4.test.js. Each file takes every fourth ROM, so that
+ * asepriteImportRoms1-6.test.js. Each file takes every sixth ROM, so that
  * Vitest runs the parts at the same time instead of one long file.
  */
 import { expect, describe, it, beforeAll } from 'vitest';
@@ -9,9 +9,9 @@ import { WPCEdit, DmdImage } from 'wpcedit';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { readAseprite, writeAseprite } from '../src/helpers/aseprite.js';
 import { celPlanes, framePixels, planePixels } from '../src/helpers/dmdAseprite.js';
-import { romFolder, romFiles, readRom } from './romFiles.js';
+import { romFolder, romFiles, romFilesOfPart, readRom } from './romFiles.js';
 
-export const IMPORT_PARTS = 4;
+const PARTS = 6;
 
 const emptyFrame = () => new DmdImage({ width: 128, height: 32, planes: [new Uint8Array(512)], encoding: 255, address: -1 });
 
@@ -25,14 +25,14 @@ function paint(sprite, frame, layer, points) {
   }
 }
 
-/** The tests of every ROM whose place in romFiles falls in this part (1-4). */
-export function describeImportOfRoms(part, parts = IMPORT_PARTS) {
-  describe(`Aseprite import of every ROM, part ${part} of ${parts}`, () => {
+/** The tests of every ROM whose place in romFiles falls in this part (1-6). */
+export function describeImportOfRoms(part) {
+  describe(`Aseprite import of every ROM, part ${part} of ${PARTS}`, () => {
     if (romFiles.length === 0) {
       it.skip(`no ROM files found in ${romFolder}`, () => {});
       return;
     }
-    const names = romFiles.filter((_, n) => n % parts === part - 1);
+    const names = romFilesOfPart(part, PARTS);
     if (names.length === 0) {
       it.skip('no ROM files for this part', () => {});
       return;

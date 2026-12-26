@@ -1,26 +1,16 @@
 // Tests for changing strings in the store: the working copy, the list of
 // changes, undo, the cache and saving with a valid checksum.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+//
+// Shared by the test files editsRoms1-4.test.js. Each file takes every
+// fourth ROM, so that Vitest runs the parts at the same time. The test files put
+// idbInMemory.js and exportWithoutSaving.js in place of the real ones.
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { WPCEdit } from 'wpcedit';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { saveDataAsFile } from '../src/helpers/export.js';
-import { romFolder, romFiles, readRom } from './romFiles.js';
-
-// The store caches the ROM in IndexedDB. The tests keep it in memory instead.
-vi.mock('../src/stores/idb.js', () => {
-  const values = new Map();
-  return {
-    get: async (key) => values.get(key),
-    set: async (key, value) => { values.set(key, value); },
-  };
-});
-
-// Catch the download instead of starting it, and keep the bytes
-vi.mock('../src/helpers/export.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  saveDataAsFile: vi.fn(),
-}));
+import { romFolder, romFiles, romFilesOfPart, readRom } from './romFiles.js';
+import { expectSameBytes } from './sameBytes.js';
 
 // The bytes the store would save with a checksum action
 function saved(store, action) {
@@ -46,12 +36,22 @@ const textOf = (store, key) => {
   return null;
 };
 
-describe('changing strings', () => {
+const PARTS = 4;
+
+/** The tests of every ROM whose place in romFiles falls in this part (1-4). */
+export const describeEditsOfRoms = (part) => describe(`changing strings, part ${part} of ${PARTS}`, () => {
   if (romFiles.length === 0) {
     it.skip(`uses ROM files (none found in ${romFolder})`, () => {});
     return;
   }
+  const names = romFilesOfPart(part, PARTS);
+  if (names.length === 0) {
+    it.skip('no ROM files for this part', () => {});
+    return;
+  }
 
+  // The tests that don't go through every ROM are in the first part
+  const onlyOnce = part === 1 ? it : () => {};
   let store;
 
   beforeEach(() => {
@@ -60,7 +60,7 @@ describe('changing strings', () => {
     store = useMainStore();
   });
 
-  describe.each(romFiles)('%s', (name) => {
+  describe.each(names)('%s', (name) => {
     let data;
     beforeEach(() => {
       data = readRom(name);
@@ -111,7 +111,7 @@ describe('changing strings', () => {
       store.undo();
       expect(store.changes).toHaveLength(0);
       expect(store.romIsAltered).toBe(false);
-      expect(saved(store, 'leave')).toEqual(data);
+      expectSameBytes(saved(store, 'leave'), data);
       store.undo(); // nothing left to undo
       expect(store.changes).toHaveLength(0);
     });
@@ -170,7 +170,7 @@ describe('changing strings', () => {
       }
       store.undo();
       expect(textOf(store, shared.key)).toBe(shared.entry.text);
-      expect(saved(store, 'leave')).toEqual(data);
+      expectSameBytes(saved(store, 'leave'), data);
     });
 
     it('knows the characters of the game, and the free space of a page', () => {
@@ -239,7 +239,7 @@ describe('changing strings', () => {
       const result = store.addString(key, entry.text + ' X', ['no/such/string']);
       expect(result.error).toBe(true);
       expect(store.changes).toHaveLength(0);
-      expect(saved(store, 'leave')).toEqual(data);
+      expectSameBytes(saved(store, 'leave'), data);
     });
 
     it('saves with the checksum updated, disabled or left, on a copy', () => {
@@ -274,7 +274,7 @@ describe('changing strings', () => {
       expect(store.checksumPreview('disable').disabled).toBe(true);
 
       // Saving never changes the working copy
-      expect(saved(store, 'leave')).toEqual(working);
+      expectSameBytes(saved(store, 'leave'), working);
     });
 
     it('lets the checksum view choose what saving does, without changing the working copy', () => {
@@ -285,13 +285,13 @@ describe('changing strings', () => {
       // The view shows the checksum the saved ROM will get
       expect(store.checksumIsValid).toBe(true);
       expect(store.suggestedChecksumAction()).toBe('update');
-      expect(saved(store, 'leave')).toEqual(working);
+      expectSameBytes(saved(store, 'leave'), working);
       expect(WPCEdit.load(saved(store, 'update')).checksum.isValid).toBe(true);
 
       const alreadyDisabled = WPCEdit.load(data).checksum.delta === 0x00ff;
       expect(store.disableChecksum()).toBe(alreadyDisabled ? 0 : 1);
       expect(store.suggestedChecksumAction()).toBe('disable');
-      expect(saved(store, 'leave')).toEqual(working);
+      expectSameBytes(saved(store, 'leave'), working);
       store.revertAll();
       expect(store.checksumChoice).toBeNull();
       expect(store.romIsAltered).toBe(false);
@@ -299,7 +299,7 @@ describe('changing strings', () => {
     });
   });
 
-  it('makes the changes again when the ROM is loaded from the cache', async () => {
+  onlyOnce('makes the changes again when the ROM is loaded from the cache', async () => {
     const name = romFiles[0];
     store.loadRom(readRom(name), name);
     const entries = gameTable(store).entries.filter((e) => e.length >= 4 && e.sameAs === undefined);
@@ -321,7 +321,7 @@ describe('changing strings', () => {
     expect(restarted.romIsAltered).toBe(true);
     expect(textOf(restarted, firstKey)).toBe('OK');
     // The same bytes, also where add() put the new string
-    expect(saved(restarted, 'leave')).toEqual(before);
+    expectSameBytes(saved(restarted, 'leave'), before);
     restarted.undo();
     expect(textOf(restarted, firstKey)).toBe('OK');
     expect(textOf(restarted, secondKey)).toBe(entries[1].text);

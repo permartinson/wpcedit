@@ -1,35 +1,36 @@
 // Tests for importing strings from a JSON file: the file is exported,
 // changed here (short, long, shared and faulty texts) and imported, and
 // the report and the result are checked.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+//
+// Shared by the test files importRoms1-3.test.js. Each file takes every
+// third ROM, so that Vitest runs the parts at the same time. The test files put
+// idbInMemory.js and exportWithoutSaving.js in place of the real ones.
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useMainStore } from '../src/stores/mainStore.js';
-import { romFolder, romFiles, readRom } from './romFiles.js';
-
-vi.mock('../src/stores/idb.js', () => {
-  const values = new Map();
-  return {
-    get: async (key) => values.get(key),
-    set: async (key, value) => { values.set(key, value); },
-  };
-});
-
-vi.mock('../src/helpers/export.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  saveDataAsFile: vi.fn(),
-}));
+import { romFolder, romFiles, romFilesOfPart, readRom } from './romFiles.js';
 
 // The entries of an export, by key
 const entriesOf = (json) => new Map(json.tables.flatMap((table) => table.entries.map((entry) => [entry.key, entry])));
 
 const copy = (json) => JSON.parse(JSON.stringify(json));
 
-describe('importing strings', () => {
+const PARTS = 3;
+
+/** The tests of every ROM whose place in romFiles falls in this part (1-3). */
+export const describeStringImportOfRoms = (part) => describe(`importing strings, part ${part} of ${PARTS}`, () => {
   if (romFiles.length === 0) {
     it.skip(`uses ROM files (none found in ${romFolder})`, () => {});
     return;
   }
+  const names = romFilesOfPart(part, PARTS);
+  if (names.length === 0) {
+    it.skip('no ROM files for this part', () => {});
+    return;
+  }
 
+  // The tests that don't go through every ROM are in the first part
+  const onlyOnce = part === 1 ? it : () => {};
   let store;
 
   beforeEach(() => {
@@ -38,7 +39,7 @@ describe('importing strings', () => {
     store = useMainStore();
   });
 
-  it('refuses a file that is not a strings export, or is too new', async () => {
+  onlyOnce('refuses a file that is not a strings export, or is too new', async () => {
     expect(store.loadRom(readRom(romFiles[0]), romFiles[0]).error).toBeFalsy();
     expect((await store.prepareImport({ hello: 1 })).error).toMatch(/not a strings file/);
     expect((await store.prepareImport(null)).error).toMatch(/not a strings file/);
@@ -47,7 +48,7 @@ describe('importing strings', () => {
     expect((await store.prepareImport(json)).error).toMatch(/version 2/);
   });
 
-  describe.each(romFiles)('%s', (name) => {
+  describe.each(names)('%s', (name) => {
     beforeEach(() => {
       expect(store.loadRom(readRom(name), name).error).toBeFalsy();
     });
@@ -158,7 +159,7 @@ describe('importing strings', () => {
     });
   });
 
-  it('keeps the keys of the loaded ROM in an export after a string has moved', async () => {
+  onlyOnce('keeps the keys of the loaded ROM in an export after a string has moved', async () => {
     // The first text in the code that can be moved: its key has its
     // address in it. (In some ROMs the library can't move them.)
     let before;
