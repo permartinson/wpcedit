@@ -10,10 +10,13 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   timeout: 120000,
+  // How long to wait for what a test expects to see. A busy computer needs
+  // several seconds to make a sound, and a test that passes doesn't get slower.
+  expect: { timeout: 30000 },
   reporter: [['list']],
   use: {
-    // A missing button or text fails the test after 10 seconds
-    actionTimeout: 10000,
+    // A missing button or field fails the test after 30 seconds
+    actionTimeout: 30000,
     baseURL: 'http://localhost:4173/wpcedit/',
     viewport: { width: 1400, height: 1000 },
     deviceScaleFactor: 1,

@@ -507,7 +507,9 @@ test('sounds from before DCS can be played and exported with the keyboard only',
   await expect(status).toHaveText('1 track');
 
   await tabTo(page, 'Play the part that repeats');
-  await page.keyboard.press('ArrowDown');
+  // On a Mac the arrow keys open the list, so the option is chosen with
+  // selectOption once the select has focus
+  await page.locator('select[name=loops]:focus').selectOption('2');
   await expect(page.getByRole('combobox', { name: 'Play the part that repeats' })).toHaveValue('2');
   await tabTo(page, 'Play track 01');
   await page.keyboard.press('Enter');

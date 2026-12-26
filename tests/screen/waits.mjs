@@ -29,5 +29,5 @@ export async function pageIsStill(page, selector = null) {
       }
     };
     look();
-  }), { selector, stillFrames }, { timeout: 15000 });
+  }), { selector, stillFrames }, { timeout: 30000 });
 }

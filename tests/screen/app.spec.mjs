@@ -95,7 +95,7 @@ async function readPlasma(page, selector, expected) {
   await expect.poll(async () => {
     [dmd] = await readDmds(page, selector);
     return differentDots(dmd.levels, expected);
-  }, { message: 'dots that differ in the plasma display', timeout: 15000 }).toBeLessThanOrEqual(plasmaTolerance);
+  }, { message: 'dots that differ in the plasma display' }).toBeLessThanOrEqual(plasmaTolerance);
   return dmd;
 }
 
