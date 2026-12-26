@@ -44,7 +44,7 @@ export function describeTrack(track) {
             : `Asks for track ${formatTrackNumber(track.deferredTrack)}, which starts when the music is ready for it.`,
         isPlayable: items.length > 0,
         isEdited: track.isEdited,
-        canEdit: track.sounds.length > 0,
+        canEdit: track.sounds.length > 0 || track.isEdited,
         parts,
     };
 }

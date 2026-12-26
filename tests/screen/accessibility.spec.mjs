@@ -75,6 +75,7 @@ const knownViolations = {
   'sounds, list with a change': [],
   'sounds, edit track dialog': [],
   'sounds, edit track dialog with a change': [],
+  'sounds, edit track dialog with levels and a repeated part': [],
   'sounds, list with a changed track': [],
   'sounds, save dialog': [],
   'sounds, lose changes dialog': [],
@@ -383,6 +384,10 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await track.getByRole('combobox', { name: 'Sound in row 1' }).press('Enter');
     await expect(track).toContainText('Cut off after');
     await check(page, 'sounds, edit track dialog with a change');
+    await track.getByRole('button', { name: 'Add level' }).click();
+    await track.getByRole('button', { name: 'Repeat rows' }).click();
+    await expect(track.getByRole('status')).toContainText('played 2 times');
+    await check(page, 'sounds, edit track dialog with levels and a repeated part');
     await track.getByRole('button', { name: 'Change track' }).click();
     await check(page, 'sounds, list with a changed track');
     await page.getByRole('button', { name: 'Save ROM', exact: true }).click();

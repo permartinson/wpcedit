@@ -8,27 +8,52 @@
             @close="$emit('close')">
         </ModalHeader>
         <div class="modal-body" v-if="show" tabindex="0" role="region" aria-label="Track">
-            <div class="listen">
-                <SoundButton compact kind="" name="the changed track" :isPlaying="player.playing === 'new'" @toggle="toggle('new', () => wavOfTrack(steps))">{{ isChanged ? 'Changed track' : 'Track' }}</SoundButton>
-                <SoundButton v-if="isChanged" compact kind="" name="the track as it is now" :isPlaying="player.playing === 'old'" @toggle="toggle('old', () => wavOfTrack(original))">As it is now</SoundButton>
+            <div class="tools">
+                <div class="listen">
+                    <SoundButton compact kind="" name="the changed track" :isPlaying="player.playing === 'new'" @toggle="toggle('new', () => wavOfTrack(steps))">{{ isChanged ? 'Changed track' : 'Track' }}</SoundButton>
+                    <SoundButton v-if="isChanged" compact kind="" name="the track as it is now" :isPlaying="player.playing === 'old'" @toggle="toggle('old', () => wavOfTrack(original))">As it is now</SoundButton>
+                </div>
+                <div class="listen" role="group" aria-label="Add">
+                    <label class="body-sm">Row
+                        <select class="field body-sm row-choice" :value="String(fromId)" @change="chosen = $event.target.value">
+                            <option value="null">The start of the track</option>
+                            <option v-for="choice in choices" :key="choice.id" :value="String(choice.id)">{{ choice.text }}</option>
+                        </select>
+                    </label>
+                    <StandardButton size="small" @click="addSound">Add sound after</StandardButton>
+                    <StandardButton size="small" @click="addLevel">Add level</StandardButton>
+                    <label class="body-sm">and up to
+                        <select class="field body-sm row-choice" aria-label="Last row to repeat" :value="String(toId)" @change="chosenLast = $event.target.value">
+                            <option v-for="choice in choices" :key="choice.id" :value="String(choice.id)">{{ choice.text }}</option>
+                        </select>
+                    </label>
+                    <StandardButton size="small" :disabled="choices.length === 0" @click="addLoop">Repeat rows</StandardButton>
+                </div>
                 <p v-if="problem" class="body-sm message error" role="alert">{{ problem }}</p>
                 <p class="body-sm message" role="status">{{ message }}</p>
             </div>
             <p class="body-sm">Times are in seconds from the start of the track, in steps of 7.68 ms. The up and down arrow keys move one step.</p>
-            <CheckBox class="with-rest" :checked="withRest" label="Also move everything that comes after" @change="withRest = $event"></CheckBox>
-            <table class="steps">
+            <div class="options">
+                <CheckBox :checked="withRest" label="Also move everything that comes after" @change="withRest = $event"></CheckBox>
+                <CheckBox :checked="withLevels" label="Show levels" @change="withLevels = $event"></CheckBox>
+            </div>
+            <p v-if="withLevels" class="body-sm">A level is how loud a channel is, up to 127. Most sounds have about 115, and ten steps are a little more than 2 dB. A level without a fade time changes at once, and it always moves alone.</p>
+            <table class="steps" ref="table">
                 <thead>
                     <tr>
+                        <th scope="col" class="label-sm">Row</th>
                         <th scope="col" class="label-sm">Start</th>
                         <th scope="col" class="label-sm">Sound</th>
                         <th scope="col" class="label-sm">Length</th>
                         <th scope="col" class="label-sm">Times</th>
                         <th scope="col" class="label-sm">Channel</th>
+                        <td></td>
                         <th scope="col" class="label-sm">Note</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="(row, index) in rows" :key="row.id">
+                    <tr v-for="(row, index) in rows" :key="row.id" :data-row="row.id">
+                        <td class="body-sm marker">{{ index + 1 }}</td>
                         <td><input class="field body-sm time" type="text" inputmode="decimal" autocomplete="off" :aria-label="`Start of ${rowName(row, index)}`" :value="timeText(row.frame)"
                             @change="setTime(row, $event.target)" @keydown.enter.prevent="setTime(row, $event.target, true)" @keydown.up.prevent="nudge(row, $event.target, 1)" @keydown.down.prevent="nudge(row, $event.target, -1)"></td>
                         <template v-if="row.type === 'play'">
@@ -40,13 +65,30 @@
                             </td>
                             <td class="body-sm">{{ formatDuration(row.duration) }}</td>
                             <td><input class="field body-sm times" type="number" min="0" max="255" :aria-label="`Times for ${rowName(row, index)}`" :value="row.repeats" @change="setTimes(row, 'repeats', $event.target)"></td>
-                            <td class="body-sm">{{ row.channel }}</td>
+                        </template>
+                        <template v-else-if="isLevel(row)">
+                            <td colspan="3">
+                                <div class="sound">
+                                    <select class="field body-sm" :aria-label="`What row ${index + 1} does`" :value="row.type" @change="change(row, { type: $event.target.value })">
+                                        <option v-for="(name, type) in levelNames" :key="type" :value="type">{{ name }}</option>
+                                    </select>
+                                    <input class="field body-sm times level" type="number" min="-128" max="127" :aria-label="`Level in row ${index + 1}`" :value="row.level" @change="setLevel(row, $event.target)">
+                                    <label class="body-sm fade">fade
+                                        <input class="field body-sm times" type="text" inputmode="decimal" autocomplete="off" placeholder="none" :aria-label="`Fade time in row ${index + 1}, in seconds`" :value="row.fade ? timeText(row.fade) : ''" @change="setFade(row, $event.target)">
+                                        s</label>
+                                </div>
+                            </td>
                         </template>
                         <template v-else>
                             <td class="body-sm marker" colspan="2">{{ markerNames[row.type] }}</td>
                             <td><input v-if="row.type === 'loop-start'" class="field body-sm times" type="number" min="0" max="255" :aria-label="`Times for ${rowName(row, index)}`" :value="row.passes" @change="setTimes(row, 'passes', $event.target)"></td>
-                            <td></td>
                         </template>
+                        <td>
+                            <select v-if="row.channel !== undefined" class="field body-sm" :aria-label="`Channel in row ${index + 1}`" :value="row.channel" @change="setChannel(row, Number($event.target.value))">
+                                <option v-for="channel in channelsFor(row)" :key="channel" :value="channel">{{ channel }}</option>
+                            </select>
+                        </td>
+                        <td><StandardButton v-if="row.type !== 'end'" size="small" class="remove" :aria-label="`Remove ${rowName(row, index)}`" @click="remove(row, index)">Remove</StandardButton></td>
                         <td class="body-sm note" :class="{ new: row.isNewNote }">{{ row.note }}</td>
                     </tr>
                 </tbody>
@@ -60,6 +102,7 @@
         <ModalFooter>
             <div class="button-container">
                 <StandardButton size="small" type="primary" :disabled="!isChanged || problem !== ''" @click="save">Change track</StandardButton>
+                <StandardButton size="small" :disabled="history.length === 0" @click="undo">Undo</StandardButton>
                 <StandardButton size="small" :disabled="!isChanged" @click="startOver">Start over</StandardButton>
                 <StandardButton size="small" @click="$emit('close')">Cancel</StandardButton>
             </div>
@@ -79,13 +122,14 @@ import store from "../../../stores/store.js";
 import { useSoundStore } from '../../../stores/soundStore.js';
 import { createSoundPlayer } from '../../../helpers/soundPlayer.js';
 import { formatDuration } from '../../../helpers/soundText.js';
-import { changeStep, gameNotes, moveRow, parseTime, timeText, trackRows, withIds, withoutIds } from '../../../helpers/trackEdit.js';
+import { addLevel, addLoop, addSound, changeChannel, changeStep, gameNotes, isLevel, moveRow, parseTime, removeRow, timeText, trackRows, withIds, withoutIds } from '../../../helpers/trackEdit.js';
 
 const SoundStore = useSoundStore(store);
 const mostTimes = 255;
+const mostFade = 0xffff;
+const newPasses = 2;
 
-// Changes when the sounds of a track start, which they are and how many times
-// they are played. Nothing in the ROM changes before "Change track".
+// Changes the sounds, the levels and the repeated parts of a track. Nothing in the ROM changes before "Change track".
 export default {
     name: 'EditTrackDialog',
     components: {
@@ -109,11 +153,22 @@ export default {
             // See helpers/trackEdit.js. `original` is what the ROM has now.
             original: [],
             steps: [],
+            // The steps before each change, for Undo
+            history: [],
+            // The row that was moved in the last change. Moving it again is
+            // the same change.
+            lastMoved: null,
             withRest: true,
+            withLevels: false,
+            // The ids of the rows chosen in the lists, as text
+            chosen: '',
+            chosenLast: '',
+            channels: [],
             message: '',
             playError: '',
             player: createSoundPlayer(),
-            markerNames: { 'loop-start': 'Start of the part that repeats', 'loop-end': 'End of the part that repeats', end: 'End of the track' }
+            markerNames: { 'loop-start': 'Start of the part that repeats', 'loop-end': 'End of the part that repeats', end: 'End of the track' },
+            levelNames: { 'set-level': 'Set level to', 'raise-level': 'Raise level by', 'lower-level': 'Lower level by' }
         }
     },
     computed: {
@@ -139,11 +194,24 @@ export default {
             return this.preview.error || this.playError;
         },
         rows() {
-            const old = new Map(trackRows(this.original, this.now, this.sounds).map(({ id, note }) => [id, note]));
-            return trackRows(this.steps, this.preview.track, this.sounds).map((row) => {
+            const old = new Map(trackRows(this.original, this.now, this.sounds, true).map(({ id, note }) => [id, note]));
+            return trackRows(this.steps, this.preview.track, this.sounds, this.withLevels).map((row) => {
                 const isNewNote = Boolean(row.note) && row.note !== old.get(row.id);
                 return { ...row, isNewNote, note: row.note && !isNewNote ? `${row.note} Same as now.` : row.note };
             });
+        },
+        // The rows that can be chosen, as [{ id, text }]. Nothing comes after the end.
+        choices() {
+            return this.rows.map((row, index) => ({ id: row.id, type: row.type, text: `${index + 1}: ${row.name ?? this.levelNames[row.type] ?? this.markerNames[row.type]}, ${timeText(row.frame)} s` }))
+                .filter(({ type }) => type !== 'end');
+        },
+        // The chosen row, or null for the start of the track. It is the last
+        // sound until something is chosen.
+        fromId() {
+            return this.chosen === 'null' ? null : (this.choiceOf(this.chosen) ?? this.choices.findLast(({ type }) => type === 'play'))?.id ?? null;
+        },
+        toId() {
+            return this.choiceOf(this.chosenLast)?.id ?? this.fromId ?? this.choices[0]?.id ?? null;
         },
         // The Track that the ROM has now
         now() {
@@ -159,8 +227,13 @@ export default {
             handler(track) {
                 this.player.stop();
                 this.withRest = true;
+                this.withLevels = false;
+                this.chosen = '';
+                this.chosenLast = '';
+                this.channels = track ? SoundStore.channels() : [];
                 this.original = track ? markRaw(withIds(SoundStore.stepsOf(track.number))) : [];
-                this.startOver();
+                this.display(this.original);
+                this.history = [];
             }
         }
     },
@@ -170,10 +243,35 @@ export default {
     methods: {
         formatDuration,
         timeText,
+        isLevel,
+        choiceOf(text) {
+            return this.choices.find(({ id }) => String(id) === text);
+        },
+        // The channels to choose from, and the one that the row has
+        channelsFor({ channel }) {
+            return this.channels.includes(channel) ? this.channels : [...this.channels, channel];
+        },
         startOver() {
             this.use(this.original);
         },
-        use(steps, message = '') {
+        undo() {
+            const [steps] = this.history.slice(-1);
+            this.history = this.history.slice(0, -1);
+            this.display(steps, 'The last change is undone.');
+        },
+        // Makes a change. `moved` is the row that it moves, if that is all.
+        use(steps, message = '', moved = null) {
+            if (moved === null || moved !== this.lastMoved) {
+                this.history = markRaw([...this.history, this.steps]);
+            }
+            this.display(steps, message);
+            this.lastMoved = moved;
+        },
+        change(row, changed) {
+            this.use(changeStep(this.steps, row.id, changed));
+        },
+        display(steps, message = '') {
+            this.lastMoved = null;
             if (this.player.playing === 'new') {
                 this.player.stop();
             }
@@ -183,7 +281,8 @@ export default {
         },
         // What a screen reader calls the row
         rowName({ type, name }, index) {
-            return type === 'play' ? `sound ${name}, row ${index + 1}` : this.markerNames[type].toLowerCase();
+            const marker = this.markerNames[type]?.toLowerCase();
+            return marker ?? `${type === 'play' ? `sound ${name}` : 'level'}, row ${index + 1}`;
         },
         // The field shows what the row has again if the text can't be used
         setTime(row, field, keepFocus = false) {
@@ -204,7 +303,7 @@ export default {
         },
         async move(row, field, frame, keepFocus) {
             const { steps, isLimited } = moveRow(this.steps, row.id, frame, this.withRest);
-            this.use(steps);
+            this.use(steps, '', row.id);
             await this.$nextTick();
             const now = timeText(this.rows.find(({ id }) => id === row.id).frame);
             // Vue leaves the text in the field when the time is the same as before
@@ -222,7 +321,7 @@ export default {
             const name = field.value.trim().toUpperCase();
             const sound = this.sounds.find((other) => other.name === name && other.size !== undefined);
             if (sound) {
-                this.use(changeStep(this.steps, row.id, { sound: sound.index }));
+                this.change(row, { sound: sound.index });
             } else {
                 this.message = `There is no sound ${name} in the game.`;
             }
@@ -231,11 +330,80 @@ export default {
         setTimes(row, key, field) {
             const times = field.valueAsNumber;
             if (Number.isInteger(times) && times >= 0 && times <= mostTimes) {
-                this.use(changeStep(this.steps, row.id, { [key]: times }));
+                this.change(row, { [key]: times });
             } else {
                 this.message = `The number of times has to be from 0 to ${mostTimes}.`;
                 field.value = row[key];
             }
+        },
+        setLevel(row, field) {
+            const level = field.valueAsNumber;
+            if (Number.isInteger(level) && level >= -128 && level <= 127) {
+                this.change(row, { level });
+            } else {
+                this.message = 'The level has to be from -128 to 127.';
+                field.value = row.level;
+            }
+        },
+        // An empty field or 0 is a level that changes at once
+        setFade(row, field) {
+            const fade = field.value.trim() === '' ? 0 : parseTime(field.value);
+            if (fade <= mostFade) {
+                this.change(row, { fade: fade || undefined });
+                field.value = fade ? timeText(fade) : '';
+            } else {
+                this.message = `"${field.value}" isn't a fade time in seconds.`;
+                field.value = row.fade ? timeText(row.fade) : '';
+            }
+        },
+        setChannel(row, channel) {
+            if (isLevel(row)) {
+                this.change(row, { channel });
+                return;
+            }
+            const steps = changeChannel(this.steps, row.id, channel);
+            this.use(steps, steps.length > this.steps.length ? `The level of the sound went along to channel ${channel}.` : '');
+        },
+        addSound() {
+            const { steps, id } = addSound(this.steps, this.fromId, this.sounds, this.withRest);
+            this.use(steps);
+            this.chosen = String(id);
+            this.showAdded(id, '.address', 'Sound');
+        },
+        addLevel() {
+            const { steps, id } = addLevel(this.steps, this.fromId);
+            this.withLevels = true;
+            this.use(steps);
+            this.showAdded(id, '.level', 'Level');
+        },
+        // Tells where the new row is, and puts the focus in its field
+        async showAdded(id, field, name) {
+            const index = this.rows.findIndex((row) => row.id === id);
+            this.message = `${name} added in row ${index + 1}, at ${timeText(this.rows[index].frame)} s.`;
+            await this.$nextTick();
+            const input = this.$refs.table.querySelector(`[data-row="${id}"] ${field}`);
+            input.focus();
+            input.select();
+        },
+        addLoop() {
+            const steps = addLoop(this.steps, this.fromId ?? this.choices[0].id, this.toId, newPasses, this.sounds);
+            if (steps) {
+                this.use(steps, `The rows are played ${newPasses} times. Change it under Times.`);
+                this.chosenLast = '';
+            } else {
+                this.message = "These rows can't be repeated. A repeated part can't be empty, or have only the start or the end of another one.";
+            }
+        },
+        async remove(row, index) {
+            const left = {
+                play: 'The sound is removed. Everything else stays at its time.',
+                'loop-start': 'The rows are no longer repeated.',
+                'loop-end': 'The rows are no longer repeated.'
+            };
+            this.use(removeRow(this.steps, row.id), left[row.type] ?? 'The level is removed.');
+            await this.$nextTick();
+            // The button is gone, so the focus goes to the row that took its place
+            this.$refs.table.querySelectorAll('tbody tr')[Math.min(index, this.rows.length - 1)]?.querySelector('input').focus();
         },
         wavOfSound({ sound }) {
             return SoundStore.wavOf(sound);
@@ -252,7 +420,7 @@ export default {
             try {
                 const wav = getWav();
                 if (!wav) {
-                    throw new Error('one of the sounds is damaged.');
+                    throw new Error('it has no sounds, or one of them is damaged.');
                 }
                 await this.player.play(key, wav);
             } catch (error) {
@@ -280,7 +448,10 @@ export default {
     height: min(calc(100vh - 20rem), 56rem);
     overflow: auto;
 }
-.with-rest {
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-lg);
     margin-bottom: var(--space-md);
 }
 .steps {
@@ -300,6 +471,7 @@ export default {
 }
 .sound {
     display: flex;
+    align-items: center;
     gap: var(--space-xs);
 }
 .field {
@@ -323,6 +495,18 @@ export default {
     width: 11rem;
     font-family: ui-monospace, Menlo, Consolas, monospace;
 }
+.row-choice {
+    width: 19rem;
+}
+.tools label,
+.fade {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
 .marker {
     color: var(--grey8);
 }
@@ -336,21 +520,33 @@ export default {
 .error {
     font-weight: 700;
 }
-.listen {
+.tools {
     position: sticky;
     top: 0;
     z-index: 1;
-    align-items: center;
+    display: grid;
+    gap: var(--space-sm);
     padding-bottom: var(--space-md);
     background: var(--grey1);
 }
 .message {
     margin: 0;
+    /* Always there, so that a message doesn't move the table */
+    min-height: 1.5em;
+}
+.listen {
+    align-items: center;
 }
 .listen,
 .button-container {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-sm);
+}
+/* There they would hide most of the table */
+@media (max-width: 700px) {
+    .tools {
+        position: static;
+    }
 }
 </style>

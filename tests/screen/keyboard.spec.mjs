@@ -419,6 +419,15 @@ test('a track can be edited with the keyboard only', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect.poll(() => focusedName(page)).toBe('Play sound 100010, row 3');
   await expect(dialog.getByRole('textbox', { name: 'Start of sound 100010, row 3' })).toHaveValue('0.499');
+
+  // The focus follows a row that is added, and stays when it is removed
+  await dialog.getByRole('button', { name: 'Add sound after' }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => focusedName(page)).toBe('Sound in row 4');
+  await tabTo(page, 'Remove sound 100010, row 4');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => focusedName(page)).toBe('Start of end of the part that repeats');
+
   await tabTo(page, 'Change track');
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();

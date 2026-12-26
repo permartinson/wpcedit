@@ -247,6 +247,13 @@ export const useSoundStore = defineStore('soundStore', {
         previewTrack(number, steps) {
             return sounds?.tracks.get(number, steps) ?? null;
         },
+        // The channels that a sound in a track can be played on. The sound
+        // programs have four or six, and nothing is heard on the others. A
+        // game that only uses the first four may have six too.
+        channels() {
+            const used = this.readTracks().flatMap(({ channel, sounds: played }) => [channel, ...played.map((sound) => sound.channel)]);
+            return used.some((channel) => channel > 3) ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3];
+        },
         tracksText() {
             return sounds?.tracks.toText() ?? '';
         },

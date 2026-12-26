@@ -211,6 +211,78 @@ test.describe('sounds', () => {
     await expect(page.getByRole('button', { name: 'Save ROM', exact: true })).toHaveCount(0);
   });
 
+  test('have tracks that get and lose sounds, levels and repeated parts', async ({ page }) => {
+    await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', u2), upload('u3.rom', u3));
+    const dialog = page.getByRole('dialog', { name: 'Edit track 0001' });
+    const button = (name) => dialog.getByRole('button', { name, exact: true });
+    const status = dialog.getByRole('status');
+    const steps = () => dialog.locator('.time').evaluateAll((fields) => fields.map(({ value }) => value));
+    await page.getByRole('button', { name: 'Edit track 0001' }).click();
+    await expect(button('Undo')).toBeDisabled();
+
+    // The new sound is after the last one, and the end moves
+    await button('Add sound after').click();
+    await expect(status).toHaveText('Sound added in row 2, at 0.384 s.');
+    await expect(dialog.getByRole('combobox', { name: 'Sound in row 2' })).toBeFocused();
+    await page.keyboard.type('100010');
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('combobox', { name: 'Sound in row 2' })).toHaveValue('100010');
+    expect(await steps()).toEqual(['0.000', '0.384', '0.768']);
+    await expect(dialog).toContainText('Cut off after 0.38 s before its end.');
+    await dialog.getByRole('textbox', { name: 'Start of end of the track' }).fill('1.152');
+    await dialog.getByRole('textbox', { name: 'Start of end of the track' }).press('Enter');
+
+    // On another channel it brings a level
+    await dialog.getByRole('combobox', { name: 'Channel in row 2' }).selectOption('2');
+    await expect(status).toHaveText('The level of the sound went along to channel 2.');
+    await dialog.getByText('Show levels').click();
+    await dialog.getByRole('spinbutton', { name: 'Level in row 3' }).fill('200');
+    await dialog.getByRole('spinbutton', { name: 'Level in row 3' }).press('Enter');
+    await expect(status).toHaveText('The level has to be from -128 to 127.');
+    await dialog.getByRole('spinbutton', { name: 'Level in row 3' }).fill('90');
+    await dialog.getByRole('spinbutton', { name: 'Level in row 3' }).press('Enter');
+
+    // A level that fades, before the first sound
+    await dialog.getByRole('combobox', { name: 'Row', exact: true }).selectOption('The start of the track');
+    await button('Add level').click();
+    await expect(dialog.getByRole('spinbutton', { name: 'Level in row 1' })).toBeFocused();
+    await dialog.getByRole('combobox', { name: 'What row 1 does' }).selectOption('Raise level by');
+    await dialog.getByRole('textbox', { name: 'Fade time in row 1' }).fill('soon');
+    await dialog.getByRole('textbox', { name: 'Fade time in row 1' }).press('Enter');
+    await expect(status).toHaveText('"soon" isn\'t a fade time in seconds.');
+    await dialog.getByRole('textbox', { name: 'Fade time in row 1' }).fill('0,1');
+    await dialog.getByRole('textbox', { name: 'Fade time in row 1' }).press('Enter');
+    await expect(dialog.getByRole('textbox', { name: 'Fade time in row 1' })).toHaveValue('0.100');
+
+    // Repeats everything, and undoes it
+    await dialog.getByRole('combobox', { name: 'Last row to repeat' }).selectOption({ index: 4 });
+    await button('Repeat rows').click();
+    await expect(status).toHaveText('The rows are played 2 times. Change it under Times.');
+    const repeated = await steps();
+    expect(repeated.at(-1)).toBe('2.304');
+    await button('Remove start of the part that repeats').click();
+    await expect(status).toHaveText('The rows are no longer repeated.');
+    await expect.poll(async () => (await steps()).at(-1)).toBe('1.152');
+    await button('Undo').click();
+    await expect.poll(steps).toEqual(repeated);
+
+    await button('Remove sound 100030, row 3').click();
+    await expect(status).toHaveText('The sound is removed. Everything else stays at its time.');
+    await button('Change track').click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Save ROM', exact: true }).click();
+    const saved = await download(page, 'Save');
+    expect(DCSExplorer.load([saved.bytes, u3]).tracks.steps(1)).toEqual([
+      { frame: 0, type: 'loop-start', passes: 2 },
+      { frame: 0, type: 'raise-level', channel: 0, level: 100, fade: 13 },
+      { frame: 50, type: 'set-level', channel: 0, level: 100 },
+      { frame: 50, type: 'set-level', channel: 2, level: 90 },
+      { frame: 50, type: 'play', sound: 0, channel: 2, repeats: 1 },
+      { frame: 150, type: 'loop-end' },
+      { frame: 150, type: 'end' },
+    ]);
+  });
+
   test('have tracks that are edited, listened to, undone and saved', async ({ page }) => {
     await openGame(page, upload(romName, readRom(romName)), upload('u2.rom', u2), upload('u3.rom', u3));
     const dialog = page.getByRole('dialog', { name: 'Edit track 0000' });
@@ -232,7 +304,7 @@ test.describe('sounds', () => {
     await start('sound 100030, row 1').press('Enter');
     await expect(start('sound 100030, row 1')).toHaveValue('0.591');
     await expect(dialog.getByRole('status')).toHaveText("It can't be moved further than to 0.591 s.");
-    await expect(dialog).toContainText('Not heard: cut off by 100010, the next sound on channel 0.');
+    await expect(dialog).toContainText('Not heard: cut off by 100010.');
     await start('sound 100030, row 1').fill('soon');
     await start('sound 100030, row 1').press('Enter');
     await expect(start('sound 100030, row 1')).toHaveValue('0.591');

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Sounds can be added to and removed from a track in the window where it is edited. A new sound comes after the row you choose, and what comes after can make room for it. When a sound is removed, everything else stays at its time, also the signals to the game and the places where other music can start.
+- "Show levels" shows how loud the channels are. Levels can be changed, added and removed, with or without a fade.
+- "Repeat rows" makes a part of a track repeat, a number of times or until the game starts something else. It can be removed again.
+- The channel of a sound in a track can be changed, so that sounds can play at the same time. The sound keeps its level.
+- "Undo" in the window where a track is edited takes back one change at a time.
+- The window tells if a track starts or stops repeating, and if a sound may not be heard since its channel has no level.
+
+### Changed
+- The notes about sounds that are cut off are shorter, so that they fit in the window.
+
 ## [0.17.0] - 2026-12-26
 
 ### Added
