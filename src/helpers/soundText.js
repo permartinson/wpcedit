@@ -13,10 +13,10 @@ export function formatDuration(duration) {
     return `${Math.floor(tenths / 600)}:${rest.toFixed(1).padStart(4, '0')}`;
 }
 
-// A track from the library as the view shows it: { number, name, channel,
-// duration, note, isPlayable, isEdited, parts: [{ title, items }] }. A track is playable
-// if it plays something, itself or through a track that it starts. The parts are "Intro" and
-// "Loop", or one without a title. An item is a sound, { key, sound, name,
+// A track from the library as the view shows it: { number, name, about, note,
+// isPlayable, isEdited, canEdit, parts: [{ title, items }] }. A track is
+// playable if it plays something, itself or through a track that it starts. The
+// parts are "Intro" and "Loop", or one without a title. An item is a sound, { key, sound, name,
 // duration, note }, or another track that starts, { key, text }. The places
 // where a waiting track can start are only in the exported list: there can be
 // many of them, and nothing is heard there.
@@ -38,13 +38,13 @@ export function describeTrack(track) {
     return {
         number: track.number,
         name: formatTrackNumber(track.number),
-        channel: track.channel,
-        duration: track.duration,
+        about: [parts.length > 0 && formatDuration(track.duration), `channel ${track.channel}`].filter(Boolean).join(', '),
         note: track.deferredTrack === undefined
             ? ''
             : `Asks for track ${formatTrackNumber(track.deferredTrack)}, which starts when the music is ready for it.`,
         isPlayable: items.length > 0,
         isEdited: track.isEdited,
+        canEdit: track.sounds.length > 0,
         parts,
     };
 }
@@ -62,16 +62,19 @@ function describeSound({ sound, address, frameCount, repeats }) {
 const matches = (name, query) => name.includes(query.trim().toUpperCase());
 
 export function searchSounds(sounds, query) {
-    return sounds.filter(({ name, tracks }) => matches(name, query) || tracks.some((number) => matches(formatTrackNumber(number), query)));
+    return sounds.filter(({ name, trackNames }) => matches(name, query) || trackNames.some((trackName) => matches(trackName, query)));
 }
 
 export function searchTracks(tracks, query) {
     return tracks.filter(({ name, parts }) => matches(name, query) || parts.some(({ items }) => items.some((item) => item.name && matches(item.name, query))));
 }
 
+// The names of older sounds have a colon, which can't be in the name of a file
+export const soundFileName = (name) => `${name.replace(':', '-')}.wav`;
+
 // The list of all sounds that goes with them in the zip
 export function soundsText(sounds) {
-    const rows = sounds.map(({ name, duration, size, tracks, isLooped }) =>
-        [`${name}.wav`, duration.toFixed(2), size ?? 'damaged', isLooped ? 'yes' : 'no', tracks.map(formatTrackNumber).join(' ')].join('\t'));
+    const rows = sounds.map(({ name, duration, size, trackNames, isLooped }) =>
+        [soundFileName(name), duration.toFixed(2), size ?? 'damaged', isLooped ? 'yes' : 'no', trackNames.join(' ')].join('\t'));
     return [['File', 'Seconds', 'Bytes in the ROM', 'Repeats', 'Tracks'].join('\t'), ...rows, ''].join('\n');
 }

@@ -23,6 +23,7 @@ import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { changedImageFile } from './asepriteFile.mjs';
 import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
+import { makeOlderSoundRoms } from '../makeOlderSoundRoms.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
@@ -76,6 +77,9 @@ const knownViolations = {
   'sounds, list with a changed track': [],
   'sounds, save dialog': [],
   'sounds, lose changes dialog': [],
+  'sounds from before DCS, some files are missing': [],
+  'sounds from before DCS, tracks': [],
+  'sounds from before DCS, list': [],
   'settings': [],
   'settings, license': [],
   'save dialog': [],
@@ -387,12 +391,33 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'sounds, lose changes dialog');
   });
 
+  // Those that are made up aren't for any known game, so they can be added to all
+  test('sounds from before DCS', async ({ page }) => {
+    const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    const { u18, u15 } = makeOlderSoundRoms();
+    await loadRom(page);
+    await openFromHome(page, 'Sounds');
+    await page.setInputFiles('input[type=file]', file('u15.rom', u15));
+    await expect(page.getByText('U18 is missing')).toBeVisible();
+    await check(page, 'sounds from before DCS, some files are missing');
+    await page.setInputFiles('input[type=file]', file('u18.rom', u18));
+    await expect(page.getByRole('heading', { name: 'Track 01' })).toBeVisible();
+    await check(page, 'sounds from before DCS, tracks');
+    await page.getByRole('button', { name: /^Sounds \(/ }).click();
+    await expect(page.locator('.sound-table tbody tr')).toHaveCount(3);
+    await check(page, 'sounds from before DCS, list');
+  });
+
   test('settings, checksum and unload warning', async ({ page }) => {
     await loadRom(page);
     await openFromHome(page, 'Settings');
     await check(page, 'settings');
-    await page.getByText('License of DCSExplorer.js').click();
-    await expect(page.getByText('Redistribution and use in source and binary forms')).toBeVisible();
+    for (const name of ['DCSExplorer.js', 'Pin2151Explorer.js']) {
+      await page.getByText(`License of ${name}`).click();
+    }
+    const licenses = page.getByText('Redistribution and use in source and binary forms');
+    await expect(licenses).toHaveCount(2);
+    await expect(licenses.last()).toBeVisible();
     await check(page, 'settings, license');
     await backToHome(page);
 

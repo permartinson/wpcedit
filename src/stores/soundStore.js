@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
-import { DCSExplorer, EncodedSound, formatAddress } from 'dcsexplorer';
+import { DCSExplorer, EncodedSound, formatAddress, formatTrackNumber } from 'dcsexplorer';
+import { Pin2151Explorer } from 'pin2151explorer';
 import { get, set } from './idb.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
 import { fileNameOf } from '../helpers/romFiles.js';
@@ -7,6 +8,8 @@ import { fileNameOf } from '../helpers/romFiles.js';
 // The sound ROMs of the opened game, as [{ path, bytes }], and the Rom from
 // DCSExplorer.load() when all of them are there. They are kept outside the
 // store's state, so that Vue doesn't make the data reactive.
+// The sounds of games from before DCS are read in helpers/olderSounds.js
+// instead, and can't be changed.
 let soundFiles = [];
 let sounds = null;
 // The changes to the sounds and tracks, in order. Each is a list of what was
@@ -22,12 +25,12 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 // is kept in the browser.
 const storedSound = (bytes) => new EncodedSound({ bytes, samples: new Int16Array(0), address: 0, level: 0, highCut: 0 });
 
-const noFiles = () => ({ files: [], missing: [], needsFirst: false, soundName: '' });
+const noFiles = () => ({ system: 'dcs', files: [], missing: [], needsFirst: false, soundName: '' });
 
 export const useSoundStore = defineStore('soundStore', {
     state: () => ({
         // What is loaded: `files` as [{ name, chip, isDamaged }], and the
-        // rest as from describeFiles() in helpers/soundRoms.js
+        // rest, such as `system`, as from describeFiles() in helpers/soundRoms.js
         ...noFiles(),
         // Whether the sound is for the opened game: 'same', 'other' or 'unknown'
         check: 'same',
@@ -75,20 +78,26 @@ export const useSoundStore = defineStore('soundStore', {
             changes = [];
             soundFiles = described.files.map(({ path, bytes }) => ({ path, bytes }));
             sounds = null;
+            this.system = described.system;
             this.files = described.files.map(({ path, chip, isDamaged }) => ({ name: fileNameOf(path), chip: chipNames([chip])[0], isDamaged }));
             this.missing = described.missing;
             this.needsFirst = described.needsFirst;
             this.soundName = described.soundName;
             this.check = check;
             this.error = '';
+            this.isReady = false;
             if (files.length > 0 && !described.needsFirst && described.missing.length === 0) {
                 try {
-                    sounds = DCSExplorer.load(soundFiles.map(({ bytes }) => bytes));
+                    if (described.system === 'dcs') {
+                        sounds = DCSExplorer.load(this.originalFiles());
+                    } else {
+                        Pin2151Explorer.load(this.originalFiles());
+                    }
+                    this.isReady = true;
                 } catch (error) {
                     this.error = error.message;
                 }
             }
-            this.isReady = sounds !== null;
             this.changeCount = 0;
             this.revision++;
         },
@@ -174,7 +183,7 @@ export const useSoundStore = defineStore('soundStore', {
         changedFiles() {
             return (sounds?.changedFiles ?? []).map(({ inputIndex, bytes }) => ({ name: fileNameOf(soundFiles[inputIndex].path), bytes }));
         },
-        // The sound ROMs as they were loaded, for the encoder
+        // The sound ROMs as they were loaded, for the workers
         originalFiles() {
             return soundFiles.map(({ bytes }) => bytes);
         },
@@ -182,8 +191,8 @@ export const useSoundStore = defineStore('soundStore', {
         samplesOf(index) {
             return sounds?.sounds.get(index)?.samples.slice(0, -240) ?? null;
         },
-        // The sounds as [{ index, address, name, duration, size, tracks,
-        // isLooped, room, isEdited }]. Reading them takes a moment, so there are pauses.
+        // The sounds as [{ index, name, duration, size, room, tracks,
+        // trackNames, isLooped, isEdited }]. Reading them takes a moment, so there are pauses.
         // Returns null if the sounds changed meanwhile.
         async readSounds() {
             const rom = sounds;
@@ -197,7 +206,7 @@ export const useSoundStore = defineStore('soundStore', {
                     }
                 }
                 const { address, duration, size, room, tracks, isLooped, isEdited } = rom.sounds.info(index);
-                list.push({ index, name: formatAddress(address), duration, size, room, tracks, isLooped, isEdited });
+                list.push({ index, name: formatAddress(address), duration, size, room, tracks, trackNames: tracks.map(formatTrackNumber), isLooped, isEdited });
             }
             return list;
         },

@@ -514,7 +514,8 @@ export const soundRomList = [
     sound: 'before-dcs',
     roms: {
       U14: ['9addc9dc', 'b4d64152', '88f7359c'],
-      U15: ['dad03ad1'],
+      // The second is a copy with one wrong bit, which is spread as U15SND_P
+      U15: ['dad03ad1', '779144bb'],
       U18: ['2280bdd0', '4e6987e2'],
     },
   },

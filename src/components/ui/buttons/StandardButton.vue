@@ -25,7 +25,10 @@ export default {
 </script>
 
 <style scoped>
-.std-btn:disabled {
+/* aria-disabled is for a button that can't be used for a moment, and that
+   mustn't lose focus. What it does must be stopped where it is used. */
+.std-btn:disabled,
+.std-btn[aria-disabled="true"] {
     opacity: 0.5;
     cursor: default;
     pointer-events: none;

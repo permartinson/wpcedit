@@ -37,10 +37,10 @@
             <p class="body-sm">ROM images are not included. You need to have the right to use the ROM image that you load, and it is up to you to determine if you can use this software without violating any agreement or law.</p>
             <p class="body-sm">The contents of a ROM image are copyrighted. Do not distribute ROM images, modified or not, and do not publish or sell exported images, texts, sounds or code without permission from the copyright holder. The license of this software covers only its own code.</p>
             <p class="body-sm">You use modified ROM images at your own risk. They can damage a pinball machine.</p>
-            <p class="body-sm">The sounds are read with <a target="_blank" href="https://github.com/permartinson/dcsexplorer.js">DCSExplorer.js</a>, a port of the decoder in <a target="_blank" href="https://github.com/mjrgh/DCSExplorer">DCSExplorer</a> by Michael J Roberts. It has a license of its own:</p>
-            <details class="body-sm license">
-                <summary>License of DCSExplorer.js (BSD 3-Clause)</summary>
-                <pre>{{ soundLicense }}</pre>
+            <p class="body-sm">The sounds are read with <a target="_blank" href="https://github.com/permartinson/dcsexplorer.js">DCSExplorer.js</a>, a port of the decoder in <a target="_blank" href="https://github.com/mjrgh/DCSExplorer">DCSExplorer</a> by Michael J Roberts. For games from before DCS it is <a target="_blank" href="https://github.com/permartinson/pin2151explorer.js">Pin2151Explorer.js</a>, with a port of the sound chip in <a target="_blank" href="https://github.com/aaronsgiles/ymfm">ymfm</a> by Aaron Giles and of the speech decoder in <a target="_blank" href="https://github.com/vpinball/pinmame">PinMAME</a>. They have licenses of their own:</p>
+            <details v-for="{ name, text } in soundLicenses" :key="name" class="body-sm license">
+                <summary>License of {{ name }} (BSD 3-Clause)</summary>
+                <pre>{{ text }}</pre>
             </details>
             </div>
         </div>
@@ -53,8 +53,9 @@
     import SelectInput from '../components/ui/inputs/SelectInput.vue';
     import CheckBox from '../components/ui/CheckBox.vue';
     import store from "../stores/store.js";
-    // The license says that a program with the library must show it
-    import soundLicense from 'dcsexplorer/LICENSE?raw';
+    // The licenses say that a program with the libraries must show them
+    import dcsLicense from 'dcsexplorer/LICENSE?raw';
+    import olderLicense from 'pin2151explorer/LICENSE?raw';
     import { useMainStore } from '../stores/mainStore.js';
     import { storeToRefs } from 'pinia';
     const MainStore = useMainStore(store);
@@ -104,7 +105,7 @@
             paginationOptions.push({value:i,label:paginationLabels[i],selected:selected})
         }
         return {
-            soundLicense,
+            soundLicenses: [{ name: 'DCSExplorer.js', text: dcsLicense }, { name: 'Pin2151Explorer.js', text: olderLicense }],
             warningsFeedbackClass: 'hidden',
             warningsFeedbackMsg: '',
             image0: image0,

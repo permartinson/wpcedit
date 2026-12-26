@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { DCSExplorer } from 'dcsexplorer';
-import { chipNames, findGame, findKnownRom, listText, planSoundFiles, unsupportedReason } from '../src/helpers/soundRoms.js';
+import { findGame, findKnownRom } from '../src/helpers/knownSoundRoms.js';
+import { chipNames, listText, planSoundFiles } from '../src/helpers/soundRoms.js';
 import { soundRomList } from '../src/helpers/soundRomList.js';
 import { describeTrack, formatDuration, searchSounds, searchTracks, soundsText } from '../src/helpers/soundText.js';
 import { findGames, readRomFiles } from '../src/helpers/romFiles.js';
@@ -36,13 +37,10 @@ describe('the list of known sound ROMs', () => {
     expect(checksums.every((crc) => /^[0-9a-f]{8}$/.test(crc))).toBe(true);
   });
 
-  it('tells which games can\'t be read', () => {
-    expect(findGame('50059').name).toBe('Medieval Madness');
+  it('tells which sound system a game has', () => {
+    expect(findGame('50059')).toMatchObject({ name: 'Medieval Madness', sound: 'dcs' });
+    expect(findGame('50020')).toMatchObject({ sound: 'before-dcs' });
     expect(findGame(null)).toBeNull();
-    expect(unsupportedReason({ number: '50059' })).toBe('');
-    expect(unsupportedReason({ number: '50023' })).toBe('');
-    expect(unsupportedReason({ number: '50020' })).toMatch(/before the DCS sound system/);
-    expect(unsupportedReason(null)).toBe('');
   });
 });
 
@@ -314,36 +312,34 @@ describe('with real zip files', () => {
       const opened = useMainStore().game;
       store.addFromStart(roms, opened, path);
       expect(store.message).not.toMatch(/are for/);
-      expect(store.files.every(({ isDamaged }) => !isDamaged)).toBe(true);
+      // The U15 of Terminator 2 that is spread has one wrong bit
+      expect(store.files.every(({ isDamaged, name: fileName }) => !isDamaged || fileName === 'U15SND_P')).toBe(true);
       // All zips with sound for a game that can be read have all of it
       expect(store.isReady).toBe(store.files.length > 0);
       if (store.isReady) {
         expect(store.check).toBe('same');
-        expect(unsupportedReason(opened)).toBe('');
       }
     }
     if (games.length > 0) {
       return;
     }
     const { game: known } = roms.map(({ bytes }) => findKnownRom(bytes)).find(Boolean);
-    if (known.sound === 'dcs') {
-      // One file at a time, in both orders
-      for (const order of [roms, [...roms].reverse()]) {
-        store.clear();
-        for (const rom of order) {
-          store.use(store.plan([rom], { number: String(known.number), name: known.name }));
-        }
-        expect(store).toMatchObject({ isReady: true, check: 'same', missing: [] });
-        expect(store.files).toHaveLength(order.length);
-      }
+    // One file at a time, in both orders
+    for (const order of [roms, [...roms].reverse()]) {
       store.clear();
+      for (const rom of order) {
+        store.use(store.plan([rom], { number: String(known.number), name: known.name }));
+      }
+      expect(store).toMatchObject({ isReady: true, check: 'same', missing: [] });
+      expect(store.files).toHaveLength(order.length);
     }
+    store.clear();
     // Only sound ROMs: added to a game that isn't theirs
     expect(roms.some(({ bytes }) => findKnownRom(bytes))).toBe(true);
     if (medievalMadness) {
       const { games: [opened] } = findGames([file('game', readRom(medievalMadness))]);
       const plan = store.plan(roms, { number: '50059', name: opened.name });
-      expect(plan.error ? /can't read/.test(plan.error) : plan.check === 'other').toBe(true);
+      expect(plan.check).toBe('other');
     }
   });
 });

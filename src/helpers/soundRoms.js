@@ -10,27 +10,15 @@
 //    files of older games are.
 // 3. The label at the start of a DCS sound ROM, such as "U3 05/10/94". Some
 //    have another kind of label, or the label of another chip.
+// The files of games from before DCS are recognized in olderSoundRoms.js.
 // The name in the first sound ROM is only used when it isn't in the list,
 // since it can be something else than the game is called.
 import { DCSExplorer } from 'dcsexplorer';
 import { WPCEdit } from 'wpcedit';
-import { soundRomList } from './soundRomList.js';
-import { crc32 } from './zip.js';
+import { findGame, findKnownRom } from './knownSoundRoms.js';
+import { chooseOlderFiles, describeOlderFiles, findOlderVersions, isOlderSoundRom } from './olderSoundRoms.js';
 
 const FIRST_CHIP = 2;
-
-const knownRoms = new Map(soundRomList.flatMap((game) =>
-  Object.entries(game.roms).flatMap(([chip, checksums]) => checksums.map((crc) => [crc, { game, chip }]))));
-
-// The game with the number that is in its service menu, or null
-export function findGame(number) {
-  return soundRomList.find((game) => game.number === Number(number)) ?? null;
-}
-
-// { game, chip } for a sound ROM in the list, or null
-export function findKnownRom(bytes) {
-  return knownRoms.get(crc32(bytes).toString(16).padStart(8, '0')) ?? null;
-}
 
 // The number of the chip, for a file in the list that is not the first one
 function knownChip(bytes) {
@@ -55,7 +43,8 @@ export function listText(items) {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-export const chipNames = (numbers) => numbers.map((chip) => `U${chip}`);
+// A chip is null when it is one of the two that go with U18, and nothing tells which
+export const chipNames = (numbers) => numbers.map((chip) => (chip === null ? 'U14 or U15' : `U${chip}`));
 
 // How many folders there are between two files
 function distance(a, b) {
@@ -80,19 +69,18 @@ function compareGames(soundGame, soundText, game) {
   return names.some((name) => letters(soundText).includes(name)) ? 'same' : 'unknown';
 }
 
-// Why the sound of a game can't be read, or an empty text
-export function unsupportedReason(game) {
-  return findGame(game?.number)?.sound === 'before-dcs'
-    ? "This game is from before the DCS sound system, which came in 1993. WPC Edit can't read its sounds yet."
-    : '';
+// What is known about a set of files, for the view. The files are in the
+// order of their chips: { system, files: [{ path, bytes, chip, isDamaged }],
+// missing, needsFirst, soundName }. `system` is 'dcs' or 'before-dcs'.
+// `missing` has names such as U14, and `needsFirst` is true while the first
+// sound ROM isn't there: then the number of files isn't known.
+export function describeFiles(files) {
+  return files.some(({ bytes }) => isOlderSoundRom(bytes))
+    ? { system: 'before-dcs', ...describeOlderFiles(files) }
+    : { system: 'dcs', ...describeDcsFiles(files) };
 }
 
-// What is known about a set of files, for the view. The files are in the
-// order of their chips: { files: [{ path, bytes, chip, isDamaged }], missing,
-// needsFirst, soundName }. `missing` has names such as U14, and `needsFirst`
-// is true while the first sound ROM isn't there: then the number of files
-// isn't known.
-export function describeFiles(files) {
+function describeDcsFiles(files) {
   const { games, others } = DCSExplorer.identify(files.map(({ bytes }) => bytes));
   if (games.length === 0) {
     return {
@@ -136,58 +124,34 @@ export function planSoundFiles({ existing = [], incoming, game, near = null }) {
     return { error: 'These sound ROMs are already loaded.' };
   }
 
-  const { games, others } = DCSExplorer.identify(added.map(({ bytes }) => bytes));
-  const known = added.map(({ bytes }) => findKnownRom(bytes));
-  const unsupported = known.find((rom) => rom?.game.sound === 'before-dcs')?.game;
-  if (games.length === 0 && unsupported) {
-    return { error: `These sound ROMs for ${unsupported.name} are from before the DCS sound system, and WPC Edit can't read them yet.` };
-  }
-  const versions = chooseVersions(games, { added, game, near });
+  const system = chooseSystem(added, game);
+  const { findVersions, chooseFiles } = systems[system];
+  const all = findVersions(added);
+  const versions = chooseVersions(all, { game, near });
   if (versions.length > 1) {
-    const firstFiles = games.map(({ files }) => added[files[0].inputIndex]);
+    const firstFiles = all.map(({ first }) => first);
     return {
-      choices: versions.map((version) => {
-        const first = added[version.files[0].inputIndex];
-        const name = findKnownRom(first.bytes)?.game.name ?? version.game.name;
-        return { path: first.path, name, incoming: added.filter((file) => file === first || !firstFiles.includes(file)) };
-      }),
+      choices: versions.map(({ first, name }) => ({
+        path: first.path, name, incoming: added.filter((file) => file === first || !firstFiles.includes(file)),
+      })),
     };
   }
 
-  // The new files go before the old ones, so that they are used if both fit
-  const first = versions.length > 0 ? added[versions[0].files[0].inputIndex] : null;
-  const notFirst = others.map(({ inputIndex }) => added[inputIndex]);
-  const fromVersions = games.flatMap(({ files }) => files.slice(1).map(({ inputIndex }) => added[inputIndex]));
   const before = describeFiles(existing);
-  const kept = first ? before.files.filter(({ chip }) => chip !== FIRST_CHIP) : before.files;
-  const all = [...(first ? [first] : []), ...new Set([...notFirst, ...fromVersions]), ...kept.map(({ path, bytes }) => ({ path, bytes }))];
-  let after = describeFiles(all);
-  // The library takes a file with the wrong checksum if its label is right,
-  // since it can be a changed one. One in the list is not changed, but is
-  // for another version or game.
-  const strangers = after.files.filter(({ bytes, isDamaged }) => isDamaged && findKnownRom(bytes));
-  if (strangers.length > 0) {
-    after = describeFiles(all.filter((file) => !strangers.some(({ bytes }) => bytes === file.bytes)));
-  }
-  if (after.needsFirst) {
-    // Nothing tells which of two files for the same chip is right: the new one
-    after.files = after.files.filter(({ chip }, index, files) => files.findIndex((file) => file.chip === chip) === index);
-  }
-
-  const isUsed = (file) => after.files.some(({ bytes }) => bytes === file.bytes);
-  const usedNew = added.filter(isUsed);
-  const recognized = others
-    .filter(({ inputIndex, chip }) => chip > FIRST_CHIP || knownChip(added[inputIndex].bytes))
-    .map(({ inputIndex }) => added[inputIndex]);
-  const leftOut = [...new Set([...recognized, ...fromVersions])].filter((file) => !isUsed(file)).map(({ path }) => path);
-  if (usedNew.length === 0 && leftOut.length === 0) {
-    return { error: `WPC Edit doesn't recognize ${added.length === 1 ? 'this file as a sound ROM' : 'these files as sound ROMs'} with DCS sound.` };
-  }
-  if (usedNew.length === 0) {
-    return { error: `${listText(leftOut)} ${leftOut.length === 1 ? "doesn't" : "don't"} belong with the sound ROMs that are loaded, so nothing is changed.` };
+  const isSameSystem = before.system === system;
+  const { files, recognized } = chooseFiles({
+    first: versions[0]?.first,
+    added,
+    before: isSameSystem ? before.files.map(({ path, bytes }) => ({ path, bytes })) : [],
+  });
+  const after = describeFiles(files);
+  const isUsed = (file) => files.some(({ bytes }) => bytes === file.bytes);
+  const leftOut = recognized.filter((file) => !isUsed(file)).map(({ path }) => path);
+  if (!added.some(isUsed)) {
+    return { error: unusedText(leftOut, added) };
   }
   const replaced = before.files
-    .filter(({ chip, bytes }) => after.files.some((file) => file.chip === chip && file.bytes !== bytes))
+    .filter(({ chip, bytes }) => !isSameSystem || after.files.some((file) => file.chip === chip && file.bytes !== bytes))
     .map(({ chip }) => chip);
   const soundGame = after.files.map(({ bytes }) => findKnownRom(bytes)?.game).find(Boolean) ?? null;
   return {
@@ -199,19 +163,80 @@ export function planSoundFiles({ existing = [], incoming, game, near = null }) {
   };
 }
 
+// Why none of the files can be used
+function unusedText(leftOut, added) {
+  return leftOut.length === 0
+    ? `WPC Edit doesn't recognize ${added.length === 1 ? 'this file as a sound ROM' : 'these files as sound ROMs'}.`
+    : `${listText(leftOut)} ${leftOut.length === 1 ? "doesn't" : "don't"} belong with the sound ROMs that are loaded, so nothing is changed.`;
+}
+
+// How the files are chosen for each sound system
+const systems = {
+  dcs: { findVersions: findDcsVersions, chooseFiles: chooseDcsFiles },
+  'before-dcs': { findVersions: findOlderVersions, chooseFiles: chooseOlderFiles },
+};
+
+// A zip can have the sound of several games, so the opened game decides if
+// both kinds are there
+function chooseSystem(files, game) {
+  if (!files.some(({ bytes }) => isOlderSoundRom(bytes))) {
+    return 'dcs';
+  }
+  const hasDcs = DCSExplorer.identify(files.map(({ bytes }) => bytes)).games.length > 0;
+  return hasDcs ? findGame(game?.number)?.sound ?? 'dcs' : 'before-dcs';
+}
+
+function findDcsVersions(files) {
+  return DCSExplorer.identify(files.map(({ bytes }) => bytes)).games.map((version) => {
+    const first = files[version.files[0].inputIndex];
+    return { first, name: findKnownRom(first.bytes)?.game.name ?? version.game.name, isComplete: version.missingChips.length === 0 };
+  });
+}
+
+// The files to use of those that are added and those that were there before,
+// and all that belong to some game: { files, recognized }. `first` is the
+// chosen U2, if one was added.
+function chooseDcsFiles({ first, added, before }) {
+  const { games, others } = DCSExplorer.identify(added.map(({ bytes }) => bytes));
+  const notFirst = others.map(({ inputIndex }) => added[inputIndex]);
+  const fromVersions = games.flatMap(({ files }) => files.slice(1).map(({ inputIndex }) => added[inputIndex]));
+  const isU2 = (file) => describeDcsFiles([file]).files[0]?.chip === FIRST_CHIP;
+  const kept = first ? before.filter((file) => !isU2(file)) : before;
+  // The new files go before the old ones, so that they are used if both fit
+  const all = [...(first ? [first] : []), ...new Set([...notFirst, ...fromVersions]), ...kept];
+  let after = describeDcsFiles(all);
+  // The library takes a file with the wrong checksum if its label is right,
+  // since it can be a changed one. One in the list is not changed, but is
+  // for another version or game.
+  const strangers = after.files.filter(({ bytes, isDamaged }) => isDamaged && findKnownRom(bytes));
+  if (strangers.length > 0) {
+    after = describeDcsFiles(all.filter((file) => !strangers.some(({ bytes }) => bytes === file.bytes)));
+  }
+  if (after.needsFirst) {
+    // Nothing tells which of two files for the same chip is right: the new one
+    after.files = after.files.filter(({ chip }, index, files) => files.findIndex((file) => file.chip === chip) === index);
+  }
+  const recognized = others
+    .filter(({ inputIndex, chip }) => chip > FIRST_CHIP || knownChip(added[inputIndex].bytes))
+    .map(({ inputIndex }) => added[inputIndex]);
+  return {
+    files: after.files.map(({ path, bytes }) => ({ path, bytes })),
+    recognized: [...new Set([...recognized, ...fromVersions])],
+  };
+}
+
 // The versions of the sound to choose between, or the one to use. Those for
 // the opened game go before others, and complete ones before the rest.
-function chooseVersions(versions, { added, game, near }) {
+function chooseVersions(versions, { game, near }) {
   if (versions.length < 2) {
     return versions;
   }
   const opened = findGame(game?.number);
-  const first = (version) => added[version.files[0].inputIndex];
   const best = (list, score) => {
     const scores = list.map(score);
     return list.filter((_, i) => scores[i] === Math.min(...scores));
   };
-  let left = best(versions, (version) => (opened && findKnownRom(first(version).bytes)?.game === opened ? 0 : 1));
-  left = best(left, ({ missingChips }) => (missingChips.length === 0 ? 0 : 1));
-  return near === null ? left : best(left, (version) => distance(first(version).path, near)).slice(0, 1);
+  let left = best(versions, ({ first }) => (opened && findKnownRom(first.bytes)?.game === opened ? 0 : 1));
+  left = best(left, ({ isComplete }) => (isComplete ? 0 : 1));
+  return near === null ? left : best(left, ({ first }) => distance(first.path, near)).slice(0, 1);
 }

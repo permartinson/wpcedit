@@ -17,6 +17,8 @@ export default {
     label: String,
     options: Array
   },
+  // Without this, the change event of the select itself comes too
+  emits: ['change'],
   methods: {
     changeSelection() {
         const select = this.$refs.select;

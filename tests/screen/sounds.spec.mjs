@@ -12,6 +12,8 @@ import { DCSExplorer } from 'dcsexplorer';
 import { WPCEdit } from 'wpcedit';
 import { readZip } from '../../src/helpers/zip.js';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
+import { readFurnaceFile } from '../furnaceReader.mjs';
+import { makeOlderSoundRoms } from '../makeOlderSoundRoms.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
 import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
@@ -339,10 +341,65 @@ test.describe('sounds', () => {
   });
 });
 
-test('a game from before the DCS sound system says so, and asks for nothing', async ({ page }) => {
+test.describe('sounds from before DCS', () => {
   const romName = findRom('before-dcs');
-  test.skip(!romName, `no such game found in ${romFolder}`);
-  await openGame(page, upload(romName, readRom(romName)));
-  await expect(page.getByText('This game is from before the DCS sound system')).toBeVisible();
-  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  const { u18, u15 } = makeOlderSoundRoms();
+  test.beforeEach(() => {
+    test.skip(!romName, `no game from before DCS found in ${romFolder}`);
+  });
+  const status = (page) => page.getByRole('status');
+  const openAll = (page) => openGame(page, upload(romName, readRom(romName)), upload('u18.rom', u18), upload('u15.rom', u15));
+
+  test('are added one file at a time, and can\'t be changed', async ({ page }) => {
+    await openGame(page, upload(romName, readRom(romName)));
+    await expect(page.getByText('up to three for a game: U14, U15 and U18')).toBeVisible();
+    await addFiles(page, upload('u15.rom', u15));
+    await expect(status(page)).toContainText('U18 is missing. It tells how many there are.');
+    await addFiles(page, upload('u18.rom', u18));
+    await expect(status(page)).toHaveText('1 track');
+    await expect(page.getByRole('heading', { name: 'Track 01' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Import|Edit|Undo|Revert/ })).toHaveCount(0);
+    await page.reload();
+    await openSounds(page);
+    await expect(page.getByRole('heading', { name: 'Track 01' })).toBeVisible();
+  });
+
+  test('are listed, searched and played', async ({ page }) => {
+    await openAll(page);
+    await expect(page.locator('.track')).toContainText('1.40 s, repeats from 0.94 s, 3 notes');
+    await page.getByRole('combobox', { name: 'Play the part that repeats' }).selectOption('3 times');
+    await page.getByRole('button', { name: 'Play track 01' }).click();
+    await expect(status(page)).toHaveText('1 track');
+    await expect(page.getByRole('button', { name: 'Stop track 01' })).toBeVisible();
+    await page.getByRole('button', { name: 'Stop track 01' }).click();
+    await expect(page.getByRole('button', { name: 'Play track 01' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+    await expect(rows(page)).toHaveCount(3);
+    await page.getByRole('searchbox', { name: 'Search' }).fill('42bc');
+    await expect(status(page)).toHaveText('1 sound found');
+  });
+
+  test('are exported as WAV, to Furnace and as zip files', async ({ page }) => {
+    await openAll(page);
+    const base = romName.replace(/\.rom$/i, '');
+    const once = await download(page, 'Export track 01 as WAV');
+    expect(once.name).toBe(`${base}-track-01.wav`);
+    await page.getByRole('combobox', { name: 'Play the part that repeats' }).selectOption('Twice');
+    const twice = await download(page, 'Export track 01 as WAV');
+    expect((twice.bytes.length - once.bytes.length) / 2 / 55930).toBeCloseTo(0.46, 1);
+
+    const furnace = await download(page, 'Export track 01 to Furnace');
+    expect(furnace.name).toBe(`${base}-track-01.fur`);
+    expect(readFurnaceFile(furnace.bytes)).toMatchObject({ title: `${base} track 01`, instruments: ['Instrument 0', 'Sound BC:412C'] });
+
+    const parts = await readZip((await download(page, 'Export the parts of track 01 as a zip file')).bytes, () => true);
+    expect(parts.map(({ name }) => name)).toEqual(['BC-412C.wav', 'track-01.txt']);
+    const music = await download(page, 'Export all music');
+    expect(music.name).toBe(`${base}-music.zip`);
+    expect((await readZip(music.bytes, () => true)).map(({ name }) => name)).toEqual(['track-01.wav', 'tracks.txt']);
+    await page.getByRole('button', { name: 'Sounds (3)' }).click();
+    const all = await readZip((await download(page, 'Export all sounds')).bytes, () => true);
+    expect(all.map(({ name }) => name)).toEqual(['BC-4000.wav', 'BC-412C.wav', 'BC-42BC.wav', 'sounds.txt', 'tracks.txt']);
+    expect((await download(page, 'Export track list')).name).toBe(`${base}-tracks.txt`);
+  });
 });

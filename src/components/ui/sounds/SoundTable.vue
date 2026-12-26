@@ -8,7 +8,7 @@
                 <th scope="col" class="label-sm">Size in ROM</th>
                 <th scope="col" class="label-sm tracks">Tracks</th>
                 <th scope="col" class="label-sm">Export</th>
-                <th scope="col" class="label-sm">Import</th>
+                <th v-if="canReplace" scope="col" class="label-sm">Import</th>
             </tr>
         </thead>
         <tbody>
@@ -18,15 +18,14 @@
                 <td class="body-sm">{{ formatDuration(sound.duration) }}</td>
                 <td class="body-sm">{{ sound.size === undefined ? 'Damaged' : `${sound.size.toLocaleString('en-US')} bytes` }}</td>
                 <td class="body-sm mono tracks">{{ tracksText(sound) }}</td>
-                <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Export sound ${sound.name} as WAV`" @click="$emit('export', sound)">WAV</StandardButton></td>
-                <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Replace sound ${sound.name}`" @click="$emit('replace', sound)">Replace</StandardButton></td>
+                <td><StandardButton v-if="sound.size !== undefined" size="small" :aria-disabled="isBusy" :aria-label="`Export sound ${sound.name} as WAV`" @click="$emit('export', sound)">WAV</StandardButton></td>
+                <td v-if="canReplace"><StandardButton v-if="sound.size !== undefined" size="small" :aria-label="`Replace sound ${sound.name}`" @click="$emit('replace', sound)">Replace</StandardButton></td>
             </tr>
         </tbody>
     </table>
 </template>
 
 <script>
-import { formatTrackNumber } from 'dcsexplorer';
 import SoundButton from './SoundButton.vue';
 import StandardButton from '../buttons/StandardButton.vue';
 import { formatDuration } from '../../../helpers/soundText.js';
@@ -41,17 +40,21 @@ export default {
     StandardButton
   },
   props: {
-    // As from readSounds() in stores/soundStore.js
+    // As from readSounds() in stores/soundStore.js, or lists() in
+    // helpers/olderSounds.js
     sounds: Array,
+    canReplace: Boolean,
     // What is playing, see SoundsView.vue
-    playing: [Number, String]
+    playing: [Number, String],
+    // Whether something is exported already, so that the exports have to wait
+    isBusy: Boolean
   },
   emits: ['toggle', 'export', 'replace'],
   methods: {
     formatDuration,
-    tracksText({ tracks }) {
-      const shown = tracks.slice(0, tracksShown).map(formatTrackNumber).join(' ');
-      return tracks.length > tracksShown ? `${shown} and ${tracks.length - tracksShown} more` : shown;
+    tracksText({ trackNames }) {
+      const shown = trackNames.slice(0, tracksShown).join(' ');
+      return trackNames.length > tracksShown ? `${shown} and ${trackNames.length - tracksShown} more` : shown;
     }
   }
 }

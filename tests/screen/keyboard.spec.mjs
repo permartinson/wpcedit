@@ -14,6 +14,7 @@ import { expect, test } from '@playwright/test';
 import { WPCEdit } from 'wpcedit';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { makeWav } from '../makeWav.mjs';
+import { makeOlderSoundRoms } from '../makeOlderSoundRoms.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
@@ -484,4 +485,42 @@ test('sounds can be replaced, undone and saved with the keyboard only', async ({
   await tabTo(page, 'Undo');
   await page.keyboard.press('Enter');
   await expect(page.getByText('0 changes', { exact: true })).toBeVisible();
+});
+
+test('sounds from before DCS can be played and exported with the keyboard only', async ({ page }) => {
+  test.skip(romFiles.length === 0, `no ROM files found in ${romFolder}`);
+  const { u18, u15 } = makeOlderSoundRoms();
+  const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+  const status = page.getByRole('status');
+
+  await page.goto('./');
+  await page.setInputFiles('input[type=file]', join(romFolder, romFiles[0]));
+  await tabTo(page, 'I understand and agree');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('Home – WPC Edit');
+  await tabTo(page, 'Sounds');
+  await page.keyboard.press('Enter');
+  await viewHasLoaded(page, 'Sounds');
+  await page.setInputFiles('input[type=file]', [file('u18.rom', u18), file('u15.rom', u15)]);
+  await expect(status).toHaveText('1 track');
+
+  await tabTo(page, 'Play the part that repeats');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('combobox', { name: 'Play the part that repeats' })).toHaveValue('2');
+  await tabTo(page, 'Play track 01');
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('1 track');
+  expect(await focusedName(page)).toBe('Stop track 01');
+  await page.keyboard.press('Space');
+  expect(await focusedName(page)).toBe('Play track 01');
+  await tabTo(page, 'Export track 01 to Furnace');
+  const song = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  expect((await song).suggestedFilename()).toMatch(/-track-01\.fur$/);
+  await expect(status).toHaveText('1 track');
+  expect(await focusedName(page)).toBe('Export track 01 to Furnace');
+  await tabTo(page, 'Export track list', { key: 'Shift+Tab' });
+  await tabTo(page, 'Effects (1)', { key: 'Shift+Tab' });
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Play sound BC:42BC');
 });

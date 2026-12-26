@@ -15,7 +15,9 @@ The Highscores view shows the highscores that the game starts with, and they can
 
 The Game adjustments view lists the adjustments in the game's service menu: the feature adjustments, which are the game's own, and the standard ones that all games have. It shows their factory values and which values they can have, and has a search. They can't be changed. Some default values depend on the country that the machine is set up for, and are marked.
 
-The Sounds view lists, plays and exports the sounds of games with DCS sound, from 1993 and later. The sounds are in ROMs of their own: open them together with the game ROM, or add them in the view. It shows the tracks that the game plays, and the sounds that they are made of, with intro and loop. A whole track can be played and exported as one WAV file, mixed as in the game. So can a single sound, and everything can be exported at once as a zip file with a list. Sounds can be replaced with sound files of your own. A new sound is made to fit where the old one is, and you can compare them and adjust the volume, the treble and which parts get the best quality. In a track you can change when each sound starts, which sound it is and how many times it is played, and listen to the whole track before you change it. "Save ROM" saves everything that has changed, both the game ROM and the sound ROMs, in one zip file if there are several. Indiana Jones, Judge Dredd and Star Trek: The Next Generation, from 1993, have older sound formats, where a new sound gets a little more noise in the same space. Of them, only Star Trek has been tried with all its sound ROMs. The sounds of the games before them can't be read.
+The Sounds view lists, plays and exports the sounds of the games. The sounds are in ROMs of their own: open them together with the game ROM, or add them in the view. It shows the tracks that the game plays, and the sounds that they are made of, with intro and loop. A whole track can be played and exported as one WAV file, mixed as in the game. So can a single sound, and everything can be exported at once as a zip file with a list. Sounds can be replaced with sound files of your own. A new sound is made to fit where the old one is, and you can compare them and adjust the volume, the treble and which parts get the best quality. In a track you can change when each sound starts, which sound it is and how many times it is played, and listen to the whole track before you change it. "Save ROM" saves everything that has changed, both the game ROM and the sound ROMs, in one zip file if there are several. Indiana Jones, Judge Dredd and Star Trek: The Next Generation, from 1993, have older sound formats, where a new sound gets a little more noise in the same space. Of them, only Star Trek has been tried with all its sound ROMs.
+
+For games from before DCS, from 1990 to 1993, the view has music, effects, speech and the recordings that they use. They can be played and exported as WAV files, with the part that repeats played up to three times, but not changed. A track with notes can also be exported as a file for [Furnace](https://github.com/tildearrow/furnace), a program for music on old sound chips, with the notes, the instruments, the recordings and the loop. It is tried with Funhouse, Slugfest, Terminator 2, The Addams Family, Creature from the Black Lagoon and Twilight Zone. The other games from those years should work, but haven't been tried.
 
 ## Disclaimer
 
@@ -49,7 +51,7 @@ npm run preview  # serve the built app
 
 To run `npm run check` with your ROM files before every push, turn on the git hook in `.githooks/` once with `npm run hooks:on`. Turn it off again with `npm run hooks:off`.
 
-ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing. Zip files in the folder `zips` inside that folder are used to test the unpacking and the sound ROMs. The other tests of the sounds use a small made-up game (`tests/makeSoundRoms.mjs`).
+ROM files are copyrighted and are never committed. The tests read them from the folder in `WPCEDIT_ROMS`, or from `../js/wpcedit.js/roms`. Tests that need a ROM are shown as skipped when it is missing. Zip files in the folder `zips` inside that folder are used to test the unpacking and the sound ROMs. The other tests of the sounds use a small made-up game (`tests/makeSoundRoms.mjs`, and `tests/makeOlderSoundRoms.mjs` for the games before DCS).
 
 ## Accessibility
 
@@ -81,5 +83,10 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 
 ## DCSExplorer.js
 
-- The sounds are read with my library [DCSExplorer.js](https://github.com/permartinson/dcsexplorer.js), a port of the decoder in [DCSExplorer](https://github.com/mjrgh/DCSExplorer) by Michael J Roberts. It has a license of its own (BSD 3-Clause), which the app shows in Settings.
+- The sounds of games from 1993 and later are read with my library [DCSExplorer.js](https://github.com/permartinson/dcsexplorer.js), a port of the decoder in [DCSExplorer](https://github.com/mjrgh/DCSExplorer) by Michael J Roberts. It has a license of its own (BSD 3-Clause), which the app shows in Settings.
 - `src/helpers/soundRomList.js` has the checksums of the sound ROMs of all WPC games, so that the app knows which game a file is for. They come from the list of games in [PinMAME](https://github.com/vpinball/pinmame).
+
+## Pin2151Explorer.js
+
+- The sounds of games from before DCS are read with my library [Pin2151Explorer.js](https://github.com/permartinson/pin2151explorer.js). It has ports of the sound chip in [ymfm](https://github.com/aaronsgiles/ymfm) by Aaron Giles and of the speech decoder in PinMAME. Its license (BSD 3-Clause) is also shown in Settings.
+- The library gives the notes and what is written to the sound chip. The app makes the files for Furnace from that: `src/helpers/trackToFurnace.js` decides what goes into the song, and `src/helpers/furnaceFile.js` writes the file.

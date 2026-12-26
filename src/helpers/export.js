@@ -1,3 +1,5 @@
+import { writeZip } from './zip.js';
+
 function writeBmp(arr, depth, width, height) {
     // Borrowed from https://gist.github.com/vukicevic/8112515
     let offset, data;
@@ -62,6 +64,13 @@ function saveDataAsFile(data,fileName,mimeType) {
     }, 1000);
 }
 
+// `files` are { name, bytes }, as for writeZip()
+function saveZipAsFile(files, fileName) {
+    saveDataAsFile(new Blob(writeZip(files)), fileName, 'application/zip');
+}
+
+const textFile = (name, text) => ({ name, bytes: new TextEncoder().encode(text) });
+
 function mirrorBits(n) {
     // Borrowed from https://www.w3resource.com/javascript-exercises/javascript-basic-exercise-127.php
     let t = n.toString(2).split("");
@@ -75,4 +84,4 @@ function mirrorBits(n) {
 
 
 
-export { writeBmp, mirrorBits, saveDataAsFile }
+export { writeBmp, mirrorBits, saveDataAsFile, saveZipAsFile, textFile }

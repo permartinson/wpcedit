@@ -2,45 +2,43 @@
     <div class="scroll-area">
         <div class="main-container">
             <div class="content-wrapper sounds">
-                <p v-if="reason" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ reason }}</span></p>
-                <template v-else>
-                    <p v-if="message" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ message }}</span></p>
-                    <p v-if="error" class="body-sm notice" role="alert"><LargeIcon type="warning"></LargeIcon><span>The sounds can't be read: {{ error }}</span></p>
-                    <SoundRomLoader v-if="!isReady && !error" :files="files" :missing="missing" :needsFirst="needsFirst" @chosen="addFiles"></SoundRomLoader>
+                <p v-if="message" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ message }}</span></p>
+                <p v-if="error" class="body-sm notice" role="alert"><LargeIcon type="warning"></LargeIcon><span>The sounds can't be read: {{ error }}</span></p>
+                <SoundRomLoader v-if="!isReady && !error" :files="files" :missing="missing" :needsFirst="needsFirst" :isOlder="isOlder" @chosen="addFiles"></SoundRomLoader>
 
-                    <div v-if="files.length > 0" class="about">
-                        <p v-if="checkText" class="body-sm">{{ checkText }}</p>
-                        <p v-if="damagedText" class="body-sm">{{ damagedText }}</p>
-                        <StandardButton size="small" @click="replaceFiles">Replace sound ROMs</StandardButton>
+                <div v-if="files.length > 0" class="about">
+                    <p v-if="checkText" class="body-sm">{{ checkText }}</p>
+                    <p v-if="damagedText" class="body-sm">{{ damagedText }}</p>
+                    <StandardButton size="small" @click="replaceFiles">Replace sound ROMs</StandardButton>
+                </div>
+
+                <OlderSounds v-if="isReady && system === 'before-dcs'" :key="revision" :fileName="nameWithoutExtension()"></OlderSounds>
+                <p v-if="isReadyToChange && sounds === null" class="label-md" role="status">Reading the sounds…</p>
+                <template v-if="isReadyToChange && sounds !== null">
+                    <p class="body-sm">The game plays tracks. A track plays one or more sounds, and music often has an intro and a part that repeats. The ROM has no names for them, only numbers for the tracks and addresses for the sounds.</p>
+                    <div class="tools">
+                        <div class="kinds" role="group" aria-label="Show">
+                            <StandardButton v-for="kind in kinds" :key="kind.key" size="small" :type="shown === kind.key ? 'primary' : ''" :aria-pressed="shown === kind.key" @click="shown = kind.key">{{ kind.name }} ({{ kind.count }})</StandardButton>
+                        </div>
+                        <div class="exports">
+                            <StandardButton size="small" :disabled="progress !== null" @click="exportAll">Export all {{ shown }}</StandardButton>
+                            <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
+                        </div>
                     </div>
-
-                    <p v-if="isReady && sounds === null" class="label-md" role="status">Reading the sounds…</p>
-                    <template v-if="isReady && sounds !== null">
-                        <p class="body-sm">The game plays tracks. A track plays one or more sounds, and music often has an intro and a part that repeats. The ROM has no names for them, only numbers for the tracks and addresses for the sounds.</p>
-                        <div class="tools">
-                            <div class="kinds" role="group" aria-label="Show">
-                                <StandardButton v-for="kind in kinds" :key="kind.key" size="small" :type="shown === kind.key ? 'primary' : ''" :aria-pressed="shown === kind.key" @click="shown = kind.key">{{ kind.name }} ({{ kind.count }})</StandardButton>
-                            </div>
-                            <div class="exports">
-                                <StandardButton size="small" :disabled="progress !== null" @click="exportAll">Export all {{ shown }}</StandardButton>
-                                <StandardButton size="small" @click="exportTrackList">Export track list</StandardButton>
-                            </div>
-                        </div>
-                        <div class="changes">
-                            <StandardButton size="small" @click="chooseImport(null)">Import sounds</StandardButton>
-                            <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
-                            <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
-                            <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
-                            <input ref="importFiles" class="visually-hidden" type="file" accept="audio/*,.wav,.mp3" :multiple="importTo === null" tabindex="-1" aria-hidden="true" @change="importChosen">
-                        </div>
-                        <div class="search">
-                            <p class="label-sm">Search</p>
-                            <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
-                        </div>
-                        <p class="label-md status" role="status">{{ statusText }}</p>
-                        <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @edit="editTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
-                        <SoundTable v-else :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
-                    </template>
+                    <div class="changes">
+                        <StandardButton size="small" @click="chooseImport(null)">Import sounds</StandardButton>
+                        <p class="label-md change-count">{{ changeCount }} {{ changeCount === 1 ? 'change' : 'changes' }}</p>
+                        <StandardButton size="small" :disabled="changeCount === 0" @click="undo">Undo</StandardButton>
+                        <StandardButton size="small" :disabled="changeCount === 0" @click="revertAll">Revert all</StandardButton>
+                        <input ref="importFiles" class="visually-hidden" type="file" accept="audio/*,.wav,.mp3" :multiple="importTo === null" tabindex="-1" aria-hidden="true" @change="importChosen">
+                    </div>
+                    <div class="search">
+                        <p class="label-sm">Search</p>
+                        <TextInput label="Search" placeholder="Address of a sound or number of a track" :value="query" @input="query = $event"></TextInput>
+                    </div>
+                    <p class="label-md status" role="status">{{ statusText }}</p>
+                    <TrackList v-if="shown === 'tracks'" :tracks="foundTracks" :playing="player.playing" @toggle="toggleSound" @toggleTrack="toggleTrack" @edit="editTrack" @export="exportTrack" @exportParts="exportTrackParts"></TrackList>
+                    <SoundTable v-else canReplace :sounds="foundSounds" :playing="player.playing" @toggle="toggleSound" @export="exportSound" @replace="chooseImport"></SoundTable>
                 </template>
             </div>
         </div>
@@ -79,6 +77,7 @@
     import ChooseRomDialog from '../components/ui/modals/ChooseRomDialog.vue';
     import EditTrackDialog from '../components/ui/modals/EditTrackDialog.vue';
     import ImportSoundsDialog from '../components/ui/modals/ImportSoundsDialog.vue';
+    import OlderSounds from '../components/ui/sounds/OlderSounds.vue';
     import SoundRomLoader from '../components/ui/sounds/SoundRomLoader.vue';
     import SoundTable from '../components/ui/sounds/SoundTable.vue';
     import TrackList from '../components/ui/sounds/TrackList.vue';
@@ -88,11 +87,11 @@
     import { useMainStore } from '../stores/mainStore.js';
     import { useSoundStore } from '../stores/soundStore.js';
     import { readRomFiles } from '../helpers/romFiles.js';
-    import { findGame, listText, unsupportedReason } from '../helpers/soundRoms.js';
+    import { findGame } from '../helpers/knownSoundRoms.js';
+    import { listText } from '../helpers/soundRoms.js';
     import { describeTrack, searchSounds, searchTracks, soundsText, trackKey } from '../helpers/soundText.js';
     import { createSoundPlayer } from '../helpers/soundPlayer.js';
-    import { saveDataAsFile } from '../helpers/export.js';
-    import { writeZip } from '../helpers/zip.js';
+    import { saveDataAsFile, saveZipAsFile, textFile } from '../helpers/export.js';
 
     const MainStore = useMainStore(store);
     const SoundStore = useSoundStore(store);
@@ -113,6 +112,7 @@
         ChooseRomDialog,
         EditTrackDialog,
         ImportSoundsDialog,
+        OlderSounds,
         SoundRomLoader,
         SoundTable,
         TrackList
@@ -146,8 +146,8 @@
       },
       setup() {
         const { game, fileName } = storeToRefs(MainStore);
-        const { files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
-        return { game, fileName, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision };
+        const { system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
+        return { game, fileName, system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision };
       },
       beforeRouteEnter() {
         MainStore.setViewTitle("Sounds");
@@ -180,8 +180,13 @@
         }
       },
       computed: {
-        reason() {
-          return unsupportedReason(this.game);
+        // Whether the game, or the files for it so far, are from before DCS
+        isOlder() {
+          return this.files.length > 0 ? this.system === 'before-dcs' : findGame(this.game?.number)?.sound === 'before-dcs';
+        },
+        // The older sounds have a list of their own, and can't be changed
+        isReadyToChange() {
+          return this.isReady && this.system === 'dcs';
         },
         gameName() {
           return findGame(this.game?.number)?.name ?? this.game?.name?.trim() ?? 'the game';
@@ -240,7 +245,7 @@
       },
       methods: {
         async readLists() {
-          if (!this.isReady) {
+          if (!this.isReadyToChange) {
             return;
           }
           const sounds = await SoundStore.readSounds();
@@ -368,8 +373,7 @@
           return this.fileName.replace(/\.[^/.]+$/, "");
         },
         saveZip(files, suffix) {
-          const zip = new Blob(writeZip(files));
-          saveDataAsFile(zip, `${this.nameWithoutExtension()}-${suffix}.zip`, 'application/zip');
+          saveZipAsFile(files, `${this.nameWithoutExtension()}-${suffix}.zip`);
         },
         exportTrack(track) {
           const wav = this.trackWav(track);
@@ -430,8 +434,6 @@
         }
       }
     }
-
-    const textFile = (name, text) => ({ name, bytes: new TextEncoder().encode(text) });
 </script>
 
 <style scoped>

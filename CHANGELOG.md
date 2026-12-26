@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The Sounds view opens the games from before DCS sound, from 1990 to 1993. It lists the music, the effects, the speech and the recordings that they use, and plays and exports them as WAV files. The part of the music that repeats can be played up to three times. The WAV file then has loop points. The sounds of these games can't be changed. It is tried with Funhouse, Slugfest, Terminator 2, The Addams Family, Creature from the Black Lagoon and Twilight Zone.
+- "Furnace" exports a track from one of these games as a file for [Furnace](https://github.com/tildearrow/furnace), a program for music on old sound chips. It has the notes, the instruments, the recordings and the loop.
+- Settings shows the license of the Pin2151Explorer.js library, which reads these sounds.
+
+### Changed
+- When sound ROMs of both kinds are opened together, those for the opened game are used.
+
 ## [0.15.0] - 2026-12-25
 
 ### Added
