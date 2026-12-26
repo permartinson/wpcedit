@@ -21,6 +21,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { changedImageFile } from './asepriteFile.mjs';
+import { pageIsStill, withFades } from './waits.mjs';
 import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
 import { makeOlderSoundRoms } from '../makeOlderSoundRoms.mjs';
@@ -93,8 +94,7 @@ const found = {};
 async function check(page, view) {
   // Wait until the fade between views has ended, or axe sees half
   // transparent text and cannot check the contrast
-  await page.waitForFunction(() => document.getAnimations().length === 0);
-  await page.waitForTimeout(200);
+  await pageIsStill(page);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   found[view] = results.violations.map((violation) => ({
     id: violation.id,
@@ -445,6 +445,7 @@ test.describe('every view passes axe, apart from the known problems', () => {
 test('views have a page title, move focus to the heading and describe images', async ({ page }) => {
   test.skip(!romName, `no ROM files found in ${romFolder}`);
 
+  await withFades(page);
   await page.goto('./');
   await expect(page).toHaveTitle('Load ROM – WPC Edit');
   await page.setInputFiles('input[type=file]', join(romFolder, romName));

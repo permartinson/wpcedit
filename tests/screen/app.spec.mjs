@@ -17,6 +17,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { WPCEdit } from 'wpcedit';
 import { keepWebGlDrawings, readDmdCanvases } from './dmdReader.mjs';
+import { pageIsStill } from './waits.mjs';
 
 // The same ROM folder as in ../romFiles.js (which Playwright cannot load,
 // because this package is not an ES module package)
@@ -82,19 +83,20 @@ async function loadRom(page, name) {
 
 // Reads all DMDs in a part of the page, after the app has drawn them
 async function readDmds(page, selector = 'body') {
-  // The lists draw their DMDs when they come into view, and a busy computer
-  // can take a while. Wait until there are DMDs and their number has stopped
-  // growing, so that a slow machine reads the same DMDs as a fast one.
-  const canvases = page.locator(`${selector} canvas`);
-  let count = -1;
-  await expect.poll(async () => {
-    const previous = count;
-    count = await canvases.count();
-    return count > 0 && count === previous;
-  }, { intervals: [250], timeout: 15000 }).toBe(true);
-  // The plasma display loads its dot images in the background
-  await page.waitForTimeout(500);
+  // The lists draw their DMDs when they come into view
+  await pageIsStill(page, `${selector} canvas`);
   return page.evaluate(readDmdCanvases, await page.$$(`${selector} canvas`));
+}
+
+// Reads the plasma display when it shows these dots. It loads its dot images in
+// the background, and draws again when they are there.
+async function readPlasma(page, selector, expected) {
+  let dmd;
+  await expect.poll(async () => {
+    [dmd] = await readDmds(page, selector);
+    return differentDots(dmd.levels, expected);
+  }, { message: 'dots that differ in the plasma display', timeout: 15000 }).toBeLessThanOrEqual(plasmaTolerance);
+  return dmd;
 }
 
 async function openFromHome(page, label) {
@@ -215,7 +217,9 @@ for (const [id, description] of Object.entries(screenRoms)) {
         await setDisplayStyle(page, style);
         await openFromHome(page, 'Full frame graphics');
         await page.locator('.list-item-fullframe').first().click();
-        const [dmd] = await readDmds(page, '.modal-container');
+        const dmd = style === '0'
+          ? await readPlasma(page, '.modal-container', levelsByStyle['2'])
+          : (await readDmds(page, '.modal-container'))[0];
         levelsByStyle[style] = dmd.levels;
         if (style !== '0') {
           record(`fullframe window style ${style}`, [dmd]);
@@ -261,11 +265,10 @@ test('every display style draws the preview image in the settings', async ({ pag
   await openFromHome(page, 'Settings');
   for (const style of ['0', '1', '2', '3', '4']) {
     await page.selectOption('select[name=dmdstyle]', style);
-    await page.waitForTimeout(1000);
-    const [dmd] = await readDmds(page, '.settings-container');
     if (style === '0') {
-      expect(differentDots(dmd.levels, expected), 'dots that differ in the plasma display').toBeLessThanOrEqual(plasmaTolerance);
+      await readPlasma(page, '.settings-container', expected);
     } else {
+      const [dmd] = await readDmds(page, '.settings-container');
       expect(dmd.levels, `display style ${style}`).toBe(expected);
     }
   }

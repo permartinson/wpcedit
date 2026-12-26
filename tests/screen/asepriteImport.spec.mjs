@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { changedImageFile } from './asepriteFile.mjs';
+import { pageIsStill, withFades } from './waits.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -23,6 +24,7 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   test.skip(!romName, `no ROM files found in ${romFolder}`);
   const data = new Uint8Array(readFileSync(join(romFolder, romName)));
 
+  await withFades(page);
   await page.goto('./');
   await page.setInputFiles('input[type=file]', join(romFolder, romName));
   await page.getByRole('button', { name: 'I understand and agree' }).click();
@@ -33,13 +35,13 @@ test('an Aseprite file is imported as one change, and Undo takes it back', async
   await page.locator('.navigation').getByText('Full frame graphics').click();
   await expect(page.locator('.list-item-fullframe').first()).toBeVisible();
   const firstImage = () => page.locator('.list-item-fullframe').first().locator('canvas').evaluate((canvas) => canvas.toDataURL());
-  await page.waitForTimeout(500);
+  await pageIsStill(page, '.list-item-fullframe canvas');
   const before = await firstImage();
   await expect(page.getByText('0 changes')).toBeVisible();
 
   // The button opens the file chooser with Enter. The view moves focus to
   // its heading when the fade between views has ended, so wait for that.
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await pageIsStill(page);
   const importButton = page.getByRole('button', { name: 'Import Aseprite file' });
   await importButton.focus();
   await expect(importButton).toBeFocused();

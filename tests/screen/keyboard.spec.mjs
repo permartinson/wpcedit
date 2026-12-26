@@ -16,6 +16,7 @@ import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { makeWav } from '../makeWav.mjs';
 import { makeOlderSoundRoms } from '../makeOlderSoundRoms.mjs';
 import { makeSoundRoms } from '../makeSoundRoms.mjs';
+import { pageIsStill, withFades } from './waits.mjs';
 
 const romFolder = resolve(process.env.WPCEDIT_ROMS ?? join(import.meta.dirname, '../../../js/wpcedit.js/roms'));
 const romFiles = existsSync(romFolder) ? readdirSync(romFolder).filter((name) => /\.rom$/i.test(name)).sort() : [];
@@ -52,7 +53,7 @@ async function tabTo(page, name, { max = 80, key = 'Tab' } = {}) {
 async function viewHasLoaded(page, title) {
   await expect(page).toHaveTitle(`${title} – WPC Edit`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await pageIsStill(page);
 }
 
 // Tab around a whole round in an open window: focus must stay inside it
@@ -343,6 +344,7 @@ test('sounds can be added, played and exported with the keyboard only', async ({
   const { u2, u3 } = makeSoundRoms();
   const file = (name, bytes) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
 
+  await withFades(page);
   await page.goto('./');
   await page.setInputFiles('input[type=file]', join(romFolder, romName));
   await tabTo(page, 'I understand and agree');

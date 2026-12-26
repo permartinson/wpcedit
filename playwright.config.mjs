@@ -18,6 +18,9 @@ export default defineConfig({
     viewport: { width: 1400, height: 1000 },
     deviceScaleFactor: 1,
     screenshot: 'only-on-failure',
+    // Without the fades between views, which every step otherwise waits for.
+    // Tests that call withFades (tests/screen/waits.mjs) have them.
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: {
       // Only needed where Playwright's own Chromium cannot be installed
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
