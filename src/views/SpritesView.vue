@@ -1,19 +1,21 @@
 <template>
     <div class="scroll-area">
-        <div class="main-container" :key="`${currPage}-${romRevision}-${onlyChanged}`">
+        <div class="main-container">
           <div class="content-wrapper">
           <ImageEditControls>
+            <StandardButton size="small" @click="isAdding = true">Add characters</StandardButton>
             <CheckBox label="Show only changed" :checked="onlyChanged" @change="setOnlyChanged"></CheckBox>
           </ImageEditControls>
           <p v-if="onlyChanged" class="label-md status" role="status">{{ statusText }}</p>
           <PaginationBlock v-if="settings.dmdsPerPage>0 && !onlyChanged" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
-            <SpriteList v-for="(entry, position) in tableMap" :key="entry.table" :table="entry.indices" :table-index="entry.table" :changed="changed" @openModal="openModal"
+            <SpriteList v-for="(entry, position) in tableMap" :key="`${entry.table}-${romRevision}-${onlyChanged}`" :table="entry.indices" :table-index="entry.table" :changed="changed" @openModal="openModal"
               :tab-start="tableStarts[position]" :tab-limit="tabLimit">
               Sprite
             </SpriteList>
             <MoreInTabOrder :shown="tabLimit" :total="spriteCount" what="sprites" @more="showMoreInTabOrder"></MoreInTabOrder>
           </div>
       </div>
+      <AddCharactersDialog :show="isAdding" @close="isAdding = false"></AddCharactersDialog>
       <SpriteModal :show="showModal" @close="showModal = false" :index="activeIndex" :table="activeTable"></SpriteModal>
     </div>
   </template>
@@ -24,6 +26,8 @@
     import MoreInTabOrder, { tabStep } from '../components/ui/MoreInTabOrder.vue';
     import SpriteModal from '../components/ui/modals/SpriteModal.vue';
     import ImageEditControls from '../components/ui/edits/ImageEditControls.vue';
+    import StandardButton from '../components/ui/buttons/StandardButton.vue';
+    import AddCharactersDialog from '../components/ui/modals/AddCharactersDialog.vue';
     import CheckBox from '../components/ui/CheckBox.vue';
     import store from "../stores/store.js";
     import { storeToRefs } from 'pinia';
@@ -39,6 +43,8 @@
         SpriteModal,
         MoreInTabOrder,
         ImageEditControls,
+        StandardButton,
+        AddCharactersDialog,
         CheckBox
     },
     props: {
@@ -66,6 +72,7 @@
           activeTable: 0,
           currPage: 0,
           showModal: false,
+          isAdding: false,
           // Only the sprites that the changes have changed (phase F.4)
           onlyChanged: false,
           // Only this many sprites are reached with Tab, see MoreInTabOrder

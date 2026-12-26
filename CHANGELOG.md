@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- New characters, such as Å, Ä and Ö, can be added to the game's fonts with "Add characters" in "Sprites and fonts". The app suggests what they look like from the letters of each font, and shows which fonts have room and how much space it takes. The new characters can be drawn again in Aseprite, and adding them can be undone.
+- The fonts for texts show the code and the character of each picture, how many characters they have, and whether there is room for more.
+- The window for changing a text shows it in the font you choose, as the game draws it, and warns if a font doesn't have one of the characters.
+
+### Changed
+- Characters outside A-Z are shown and written as they are, such as Å instead of `\xC5`, in the list of strings, in the search, when you change a text and in the JSON export. Files with the codes can still be imported.
+
+### Fixed
+- In "Sprites and fonts" the keyboard focus stays where it is after an import, Undo or "Show only changed".
+
 ## [0.18.0] - 2026-12-26
 
 ### Added

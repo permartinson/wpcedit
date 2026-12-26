@@ -8,7 +8,7 @@
             @close="$emit('close')">
         </ModalHeader>
         <div class="modal-body" v-if="show && rows.length > 0">
-            <p id="edit-string-help" class="body-sm help">Only the characters this game's own texts use can be shown. Lower case letters become upper case in a text that is all upper case now. Codes are written \xNN, as in the export.</p>
+            <p id="edit-string-help" class="body-sm help">Only the characters that this game's own texts or fonts have can be shown. More can be added in "Sprites and fonts". Lower case letters become upper case in a text that is all upper case now. Codes are written \xNN, as in the export.</p>
             <div class="languages" :class="{ single: rows.length == 1 }">
                 <div class="language" v-for="(row, index) in rows" :key="row.key">
                     <label class="label-md field-label" :for="`edit-string-${index}`">{{ row.name }}</label>
@@ -16,7 +16,7 @@
                         :value="textOf(index)" :disabled="row.linked" @input="input(index, $event)" @keydown.enter.prevent="save"
                         :aria-describedby="`edit-string-counter-${index} edit-string-now-${index} edit-string-help`" :aria-invalid="problemOf(index) ? 'true' : 'false'">
                     <p :id="`edit-string-counter-${index}`" class="label-sm counter" :class="{ over: checks[index].tooLong, problem: problemOf(index) }">{{ counterOf(index) }}</p>
-                    <p :id="`edit-string-now-${index}`" class="body-sm original">Now: <span class="mono">{{ row.entry.text }}</span></p>
+                    <p :id="`edit-string-now-${index}`" class="body-sm original">Now: <span class="mono">{{ row.now }}</span></p>
                     <label v-if="row.linkedTo !== null" class="same body-sm">
                         <input type="checkbox" :checked="row.linked" @change="setLinked(index, $event.target.checked)">
                         Same text as {{ rows[row.linkedTo].name }}
@@ -38,6 +38,9 @@
                 </div>
             </fieldset>
 
+            <p v-for="item in missing" :key="item.character" class="body-sm notice">{{ missingText(item) }}</p>
+            <TextPreview v-if="fonts.length > 0" :texts="previewTexts"></TextPreview>
+
             <p v-for="page in space" :key="page.page" class="body-sm notice">{{ spaceText(page) }}</p>
             <p class="body-sm error" role="alert">{{ error }}</p>
         </div>
@@ -55,6 +58,7 @@ import BaseModal from './BaseModal.vue';
 import ModalHeader from './ModalHeader.vue';
 import ModalFooter from './ModalFooter.vue';
 import StandardButton from '../buttons/StandardButton.vue';
+import TextPreview from '../strings/TextPreview.vue';
 import store from "../../../stores/store.js";
 import { useMainStore } from '../../../stores/mainStore.js';
 import { checkText, hasLowerCase, languageName, stringNumber, textByteLength } from '../../../helpers/strings.js';
@@ -74,7 +78,8 @@ export default {
         BaseModal,
         ModalHeader,
         ModalFooter,
-        StandardButton
+        StandardButton,
+        TextPreview
     },
     props: {
         show: Boolean,
@@ -91,8 +96,9 @@ export default {
             others: [],
             scope: 'all',
             error: '',
-            characters: new Set(),
-            fields: []
+            fields: [],
+            // The fonts for texts, for the preview
+            fonts: []
         }
     },
     computed: {
@@ -106,11 +112,11 @@ export default {
         checks() {
             return this.rows.map((row, index) => {
                 const text = this.textOf(index);
-                const length = textByteLength(text);
+                const length = textByteLength(MainStore.codedText(text));
                 return {
                     length,
                     tooLong: length !== null && length > row.entry.maxLength,
-                    invalid: checkText(text, this.characters, row.upperCase).invalid,
+                    invalid: checkText(text, row.characters, row.upperCase).invalid,
                     zero: /\\x00/i.test(text.replace(/\\\\/g, ''))
                 };
             });
@@ -123,16 +129,27 @@ export default {
         // The new texts, as the store takes them: every string in the
         // dialog, and the others that change with them
         texts() {
-            const texts = new Map(this.rows.map((row, index) => [row.key, this.textOf(index)]));
+            const texts = new Map(this.rows.map((row, index) => [row.key, this.codedOf(index)]));
             if (this.scope === 'all') {
                 for (const other of this.others) {
-                    const text = this.textOf(other.row);
+                    const text = this.codedOf(other.row);
                     if (text !== this.rows[other.row].entry.text) {
                         texts.set(other.key, text);
                     }
                 }
             }
             return texts;
+        },
+        // Characters that some of the fonts for texts don't have
+        missing() {
+            return MainStore.missingCharacters(this.rows.map((_, index) => this.codedOf(index)).join(''));
+        },
+        // The texts to preview: those of the languages that have their own
+        previewTexts() {
+            return this.rows
+                .map((row, index) => ({ row, text: this.codedOf(index), isReady: this.checks[index].length !== null }))
+                .filter(({ row, isReady }) => !row.linked && isReady)
+                .map(({ row, text }) => ({ name: row.name, text }));
         },
         // The free space the texts need, per page
         space() {
@@ -153,7 +170,7 @@ export default {
         open() {
             this.error = '';
             this.scope = 'all';
-            this.characters = MainStore.stringCharacters();
+            this.fonts = MainStore.textFonts();
             const languages = MainStore.stringInLanguages(this.string.key);
             this.rows = languages.map((language, index) => {
                 const linkedTo = languages.findIndex((other, i) => i < index && other.entry.address === language.entry.address);
@@ -161,7 +178,9 @@ export default {
                     key: language.key,
                     name: language.language === null ? 'Text' : languageName(language.language),
                     entry: language.entry,
-                    text: language.entry.text,
+                    text: MainStore.shownText(language.entry.text),
+                    now: MainStore.shownText(language.entry.text),
+                    characters: MainStore.charactersFor(language.entry.text),
                     // Typed lower case becomes upper case, as in the text now
                     upperCase: !hasLowerCase(language.entry.text),
                     linkedTo: linkedTo >= 0 ? linkedTo : null,
@@ -196,6 +215,14 @@ export default {
             const row = this.rows[index];
             return row.linked ? this.textOf(row.linkedTo) : row.text;
         },
+        // The same with the codes of the characters, as the changes have it
+        codedOf(index) {
+            return MainStore.codedText(this.textOf(index));
+        },
+        missingText({ character, tables }) {
+            const where = tables.length == this.fonts.length ? 'None of the fonts for texts has' : `The ${tables.length == 1 ? 'font in table' : 'fonts in tables'} ${tables.join(', ')} ${tables.length == 1 ? 'doesn\'t' : 'don\'t'} have`;
+            return `${where} ${character}. If the game shows the text with ${tables.length == 1 ? 'that font' : 'such a font'}, there is a space instead.`;
+        },
         problemOf(index) {
             const check = this.checks[index];
             if (check.length === null) {
@@ -224,7 +251,7 @@ export default {
         },
         input(index, event) {
             const field = event.target;
-            const { text } = checkText(field.value, this.characters, this.rows[index].upperCase);
+            const { text } = checkText(field.value.normalize('NFC'), this.rows[index].characters, this.rows[index].upperCase);
             if (text !== field.value) {
                 // Upper case: same length, so the cursor stays where it is
                 const cursor = field.selectionStart;

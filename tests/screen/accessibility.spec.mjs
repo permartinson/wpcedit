@@ -47,11 +47,15 @@ const knownViolations = {
   'full frame window': [],
   'sprite list': [],
   'sprite window': [],
+  'add characters dialog': [],
+  'add characters dialog, with characters': [],
+  'sprite list, with new characters': [],
   'full frame window, Aseprite export': [],
   'sprite window, Aseprite export': [],
   'strings': [],
   'strings search': [],
   'edit string dialog': [],
+  'edit string dialog, with a character that not all fonts have': [],
   'import strings dialog': [],
   'import Aseprite dialog': [],
   'full frame list, only changed': [],
@@ -239,6 +243,33 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await check(page, 'sprite window, Aseprite export');
     await page.locator('.modal-container select[name=exportselect]').selectOption('0');
     await page.locator('.modal-container .close-area button').click();
+  });
+
+  test('new characters in the fonts', async ({ page }) => {
+    await loadRom(page);
+    await openFromHome(page, 'Sprites and fonts');
+    await page.getByRole('button', { name: 'Add characters' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add characters' });
+    await expect(dialog).toBeVisible();
+    await check(page, 'add characters dialog');
+    await dialog.getByRole('textbox', { name: 'Characters' }).fill('ÅØ');
+    await expect(dialog.getByRole('status')).toContainText('Codes: Å 0xC5, Ø 0xD8.');
+    // One font doesn't get them, so that the texts have something to warn for
+    await dialog.getByRole('checkbox', { checked: true }).first().uncheck();
+    await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+    await check(page, 'add characters dialog, with characters');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByText('Show only changed').click();
+    await expect(page.getByRole('button', { name: /^Sprite 0xC5 \(Å\) changed, table / }).first()).toBeVisible();
+    await check(page, 'sprite list, with new characters');
+    await backToHome(page);
+    await openFromHome(page, 'Strings');
+    await page.locator('.string-table').getByRole('button', { name: /^Edit string/ }).first().click();
+    const edit = page.getByRole('dialog', { name: /^Edit string/ });
+    await edit.getByRole('textbox').first().fill('Å');
+    await expect(edit.getByText(/ (doesn't|don't) have Å\./)).toBeVisible();
+    await check(page, 'edit string dialog, with a character that not all fonts have');
   });
 
   test('strings, the string dialogs and the save dialog', async ({ page }) => {

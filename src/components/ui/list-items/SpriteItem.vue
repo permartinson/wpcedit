@@ -2,6 +2,7 @@
     <button type="button" class="list-item-sprite" @click="$emit('open',{index:index,tableIndex:tableIndex})" ref="target" :aria-label="spriteLabel" :tabindex="tabbable ? 0 : -1">
       <span class="list-item-inner">
         <ListDmd v-if="dmdIsVisible" :index="index" :table="tableIndex" :image="image" :worker="worker"></ListDmd>
+        <span v-if="isFont" class="code-mark" aria-hidden="true">{{ code }}{{ character && ` (${character})` }}{{ ' ' }}</span>
         <span v-if="changed" class="changed-mark" aria-hidden="true">Changed</span>
       </span>
     </button>
@@ -9,7 +10,7 @@
 
 <script>
 import ListDmd from '../../dmd/ListDmd.vue'
-import { spriteName } from '../../../helpers/formatting.js'
+import { spriteName, toHex } from '../../../helpers/formatting.js'
 import { useIntersectionObserver } from '@vueuse/core'
 import { ref } from 'vue'
 
@@ -22,6 +23,9 @@ export default {
     tabbable: { type: Boolean, default: true },
     tableIndex: Number,
     worker: Worker,
+    // In a font for texts: the character, or '' if it isn't known
+    character: { type: String, default: '' },
+    isFont: Boolean,
     // The changes have changed the sprite (the label says so too)
     changed: Boolean
   },
@@ -29,8 +33,12 @@ export default {
     ListDmd
   },
   computed: {
+    code() {
+      return toHex(this.index);
+    },
     spriteLabel() {
-      return spriteName(this.index, this.tableIndex) + (this.changed ? ', changed' : '');
+      // Has the words on the item in the same order (WCAG 2.5.3)
+      return spriteName(this.index, this.tableIndex, this.character, this.changed);
     }
   },
   data() {
@@ -100,10 +108,9 @@ export default {
 /* As in the Strings view, in the top right corner, inside the light grey
    frame of the image (ListDmd: the frame is --btn-outer-frame in, and 0.1rem
    wide) */
-.changed-mark {
+.changed-mark, .code-mark {
   position: absolute;
   top: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
-  right: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
   font-family: 'Inria Sans', sans-serif;
   font-size: var(--text-xs, 1.1rem);
   font-weight: 700;
@@ -111,5 +118,11 @@ export default {
   background: var(--grey6);
   border-radius: var(--radius-xs);
   padding: 0 var(--space-xs);
+}
+.changed-mark {
+  right: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
+}
+.code-mark {
+  left: calc(var(--btn-outer-frame) + 0.1rem + var(--space-xs));
 }
 </style>

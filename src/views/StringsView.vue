@@ -144,7 +144,7 @@
         // One group per table, with the strings to show: all of them, or
         // only those that match the search
         groups() {
-          const hits = this.isSearching ? searchStrings(this.tables, this.query) : null;
+          const hits = this.isSearching ? searchStrings(this.tables, this.query, MainStore.shownText) : null;
           const changed = this.changedKeys;
           return this.tables.map((table, index) => {
             let entries = hits ? hits.filter((hit) => hit.table === table).map((hit) => hit.entry) : table.entries;
@@ -163,7 +163,7 @@
                 table,
                 entry,
                 number: stringNumber(table, entry),
-                text: entry.text,
+                text: MainStore.shownText(entry.text),
                 length: entry.length,
                 maxLength: entry.maxLength,
                 address: toHex(entry.address, 5),

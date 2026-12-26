@@ -82,16 +82,17 @@ function textParts(text) {
 }
 
 // The strings of the tables whose text contains the search text, as
-// [{ table, entry }]. Upper and lower case are the same.
-function searchStrings(tables, query) {
-    const needle = query.trim().toUpperCase();
+// [{ table, entry }]. Upper and lower case are the same. `shownText` gives
+// the text as the list shows it (Å), and the codes (\xC5) are found too.
+function searchStrings(tables, query, shownText = (text) => text) {
+    const needle = query.trim().normalize('NFC').toUpperCase();
     const hits = [];
     if (needle === '') {
         return hits;
     }
     for (const table of tables) {
         for (const entry of table.entries) {
-            if (entry.text.toUpperCase().includes(needle)) {
+            if ([entry.text, shownText(entry.text)].some((text) => text.toUpperCase().includes(needle))) {
                 hits.push({ table, entry });
             }
         }
@@ -116,6 +117,17 @@ function textByteLength(text) {
         length++;
     }
     return length;
+}
+
+// The bytes of a text that may not be finished, for the preview. A character
+// without a code is left as it is: '\x41Ł' gives [0x41, 'Ł'].
+function textCodes(text) {
+    return (text.match(/\\x[0-9A-Fa-f]{2}|\\\\|[^]/g) ?? []).map((part) => {
+        if (part.length > 1) {
+            return part === '\\\\' ? 0x5c : parseInt(part.slice(2), 16);
+        }
+        return part <= '~' ? part.charCodeAt(0) : part;
+    });
 }
 
 // Whether a text has lower case letters, apart from the codes: \xNN, and
@@ -162,7 +174,11 @@ function checkText(text, characters, upperCase = false) {
         }
         // A % code runs to the first character that isn't a letter or digit
         inCode = c === '%' || (inCode && /[A-Za-z0-9]/.test(c));
-        const shown = upperCase && !inCode ? c.toUpperCase() : c;
+        let shown = upperCase && !inCode ? c.toUpperCase() : c;
+        // The font may have å but not Å, and ß becomes two letters
+        if (c > '~' && !allowed.has(shown) && allowed.has(c)) {
+            shown = c;
+        }
         checked += shown;
         if (!allowed.has(shown)) {
             invalid.push(shown);
@@ -171,4 +187,4 @@ function checkText(text, characters, upperCase = false) {
     return { text: checked, invalid: [...new Set(invalid)] };
 }
 
-export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, checkText, hasLowerCase };
+export { languageName, tableName, tableHeading, tableKey, stringNumber, textParts, searchStrings, textByteLength, textCodes, checkText, hasLowerCase };

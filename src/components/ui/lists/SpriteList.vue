@@ -1,7 +1,10 @@
 <template>
     <div class="sprite-list">
-        <p class="label-md table-header">Table {{ tableIndex }}</p>
-        <SpriteItem v-for="(n, position) in table" :image="getFrame(n)" :key="n" :index="n" :tableIndex="tableIndex" :changed="changed.has(`${tableIndex}:${n}`)" @open="openModal"
+        <div class="table-header">
+            <p class="label-md">Table {{ tableIndex }}</p>
+            <p v-if="fontText" class="body-sm font-info">{{ fontText }}</p>
+        </div>
+        <SpriteItem v-for="(n, position) in table" :image="getFrame(n)" :key="n" :index="n" :tableIndex="tableIndex" :character="characterOf(n)" :isFont="font !== null" :changed="changed.has(`${tableIndex}:${n}`)" @open="openModal"
             :tabbable="tabStart + position < tabLimit"></SpriteItem>
     </div>
 </template>
@@ -36,7 +39,33 @@ export default {
     return {
     }
   },
+  computed: {
+    // The table is drawn again after every change (the key in SpritesView)
+    font() {
+        return MainStore.fontInfo(this.tableIndex);
+    },
+    fontText() {
+        if (!this.font) {
+            return '';
+        }
+        const { height, count, most, room } = this.font;
+        const rooms = {
+            page: 'There is room for more.',
+            move: 'There is room for more if the font is moved, which is done when they are added.',
+            full: `Characters can't be added to a font that gets more than ${most}.`,
+            none: 'There is no room for more in the ROM.'
+        };
+        return `Font for texts, ${height} dots high. ${count} characters${room === 'full' ? '' : ` of at most ${most}`}. ${rooms[room]}`;
+    }
+  },
   methods: {
+    // The character of a code in a font for texts, to show on the item
+    characterOf(index) {
+        if (!this.font || index === 0x20) {
+            return '';
+        }
+        return index > 0x20 && index < 0x7f ? String.fromCharCode(index) : MainStore.characterName(index);
+    },
     openModal(event) {
         this.$emit('openModal',{index:event.index,tableIndex:event.tableIndex});
       },
@@ -62,30 +91,27 @@ export default {
 .table-header {
   width: 100%;
   color: var(--grey8);
-  grid-column-end: span 4;
+  grid-column: 1 / -1;
+}
+.table-header p {
+  margin: 0;
+}
+.font-info {
+  margin-top: var(--space-xs);
 }
 @media screen and (max-width: 1024px) {
     .sprite-list {
       grid-template-columns: 1fr 1fr 1fr;
-    }
-    .table-header {
-      grid-column-end: span 3;
     }
   }
   @media screen and (max-width: 768px) {
     .sprite-list {
       grid-template-columns: 1fr 1fr;
     }
-    .table-header {
-      grid-column-end: span 2;
-    }
   }
   @media screen and (max-width: 570px) {
     .sprite-list {
       grid-template-columns: 1fr;
-    }
-    .table-header {
-      grid-column-end: span 1;
     }
   }
 

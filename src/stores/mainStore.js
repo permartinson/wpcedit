@@ -7,7 +7,10 @@ import { useSoundStore } from "./soundStore.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { withUniqueNames, writeZip } from "../helpers/zip.js";
-import { checkText, hasLowerCase, textByteLength } from "../helpers/strings.js";
+import { checkText, hasLowerCase, textByteLength, textCodes } from "../helpers/strings.js";
+import { codesForNew, isTextFont, parseCharacters, readCharacters, showCharacters, shownCharacters, writeCodes } from "../helpers/characters.js";
+import { mostCharacters, planCharacters } from "../helpers/newCharacters.js";
+import { drawText } from "../helpers/textPicture.js";
 import { gameChangeSteps, readGame } from "../helpers/game.js";
 import { readAdjustments } from "../helpers/adjustments.js";
 import { readAseprite, writeAseprite } from "../helpers/aseprite.js";
@@ -71,6 +74,13 @@ const importVersion = 1;
 // loaded
 let romCharacters = new Set();
 
+// The indices of the fonts for texts, as the ROM was loaded
+let textFonts = [];
+
+// The characters outside ASCII and their codes (readCharacters() in
+// helpers/characters.js), or null when they have to be read again
+let characters = null;
+
 // How many of the library's operations applyChange() has done. Each of
 // them changes nothing when it fails, so a change that fails before its
 // first operation leaves the working copy as it was.
@@ -88,6 +98,10 @@ function applyChange(change) {
     }
     if (change.type === 'glyph') {
         applyGlyphChange(change);
+        return;
+    }
+    if (change.type === 'characters') {
+        addCharacterGlyphs(change);
         return;
     }
     if (change.type === 'game') {
@@ -166,13 +180,7 @@ function applyGlyphChange(change) {
     if (!font) {
         throw new Error(`There is no font or sprite table ${change.font}.`);
     }
-    const image = new DmdImage({
-        width: change.width,
-        height: change.height,
-        planes: change.planes.map(bytesOfHex),
-        encoding: 0xff,
-        address: -1,
-    });
+    const image = imageOfGlyph(change);
     if (change.place === 'edit') {
         font.edit(change.index, image);
         stepsDone++;
@@ -184,6 +192,36 @@ function applyGlyphChange(change) {
         rom.fonts[usage.font].move(usage.index, address);
         stepsDone++;
     }
+}
+
+// New characters in the fonts:
+//   { type: 'characters', characters: [[code, character]],
+//     fonts: [{ font, glyphs: [{ index, width, height, planes }] }] }
+// The ROM only gets the pictures and their codes. What the characters are
+// is saved here, for those with a code that the game has no name for.
+function addCharacterGlyphs(change) {
+    for (const { font, glyphs } of change.fonts) {
+        rom.fonts[font].addGlyphs(glyphs.map((glyph) => ({ index: glyph.index, image: imageOfGlyph(glyph) })));
+        stepsDone++;
+    }
+}
+
+const imageOfGlyph = ({ width, height, planes }) => new DmdImage({
+    width,
+    height,
+    planes: planes.map(bytesOfHex),
+    encoding: 0xff,
+    address: -1,
+});
+
+// The pages with texts that have less free space than before, as
+// [{ page, before, after }]. A longer text has to be in the page of its
+// table, so characters in many fonts can leave no room for it.
+function textPagesAfter(before, after) {
+    const pages = new Set(rom.strings.tables().flatMap((table) => table.entries.map((entry) => Math.floor(entry.address / 0x4000))));
+    return before
+        .map(({ free }, page) => ({ page, before: free, after: after[page].free }))
+        .filter((entry) => pages.has(entry.page) && entry.after < entry.before);
 }
 
 // The changes of a list, with the changes of a group taken out of it
@@ -697,6 +735,10 @@ export const useMainStore = defineStore('mainStore', {
             // The name, number, version and highscores (readGame() in
             // helpers/game.js), as the saved ROM will have them, or null
             game: null,
+            // The names of characters that the user has added outside the
+            // game's own codes, as { code: character } by the number of the
+            // game, so that a saved ROM shows them when it is opened again
+            characterNames: useStorage('characterNames', {}),
             stringLanguages: 0,
             stringLanguage: 0,
             exportOption: 0,
@@ -772,13 +814,13 @@ export const useMainStore = defineStore('mainStore', {
                     }
                 }
             }
+            textFonts = rom.fonts.filter(isTextFont).map((font) => font.index);
             this.changes = [];
             this.checksumChoice = edits?.checksumChoice ?? null;
             const failed = this.replay(edits?.changes ?? []);
             if (failed > 0) {
                 console.warn(`${failed} changes could not be made again.`);
             }
-            this.spriteTableMap = rom.fonts.map((font) => font.indices);
             this.maxFullFrameIndex = rom.fullFrames.count;
             this.stringLanguages = rom.strings.languages;
             if(this.stringLanguage >= this.stringLanguages) {
@@ -814,6 +856,9 @@ export const useMainStore = defineStore('mainStore', {
             this.fixupBytes = checksumText(copy.checksum.delta);
             this.checksumIsValid = copy.checksum.isValid;
             this.game = readGame(copy);
+            // New characters give the fonts more glyphs
+            this.spriteTableMap = rom.fonts.map((font) => font.indices);
+            characters = null;
             this.romIsAltered = this.changes.length > 0 || this.checksumChoice !== null;
             this.romRevision++;
             set('romEdits', JSON.parse(JSON.stringify({ changes: this.changes, checksumChoice: this.checksumChoice })));
@@ -910,9 +955,138 @@ export const useMainStore = defineStore('mainStore', {
                 .sort((a, b) => a.table.language - b.table.language)
                 .map(({ table, entry }) => ({ key: pointerKey(entry.pointerAddress), language: table.language, table, entry }));
         },
-        // The characters the game's strings use, for the edit dialog
+        // The characters that a text can have, for the edit dialog: those of
+        // the game's strings, and those outside ASCII that a font has
         stringCharacters() {
-            return new Set(romCharacters);
+            const extra = rom ? shownCharacters(this.readCharacters()) : [];
+            const ascii = romCharacters.size > 0
+                ? romCharacters
+                : Array.from({ length: 0x5f }, (_, i) => String.fromCharCode(0x20 + i));
+            return new Set([...ascii, ...extra]);
+        },
+        // The characters outside ASCII (see helpers/characters.js)
+        readCharacters() {
+            const added = flatChanges(this.changes).filter((change) => change.type === 'characters').flatMap((change) => change.characters);
+            const saved = Object.entries(this.characterNames[rom.game.number] ?? {}).map(([code, character]) => [Number(code), character]);
+            characters ??= readCharacters(textFonts.map((index) => rom.fonts[index]), [...added, ...saved]);
+            return characters;
+        },
+        // The characters that a string can have: also those it has now, even
+        // if no font has them (German texts in some games)
+        charactersFor(text) {
+            return new Set([...this.stringCharacters(), ...Array.from(this.shownText(text)).filter((c) => c > '~')]);
+        },
+        // A text of a string with Å instead of \xC5, and the other way. The
+        // changes always have the codes.
+        shownText(text) {
+            return rom ? showCharacters(text, this.readCharacters()) : text;
+        },
+        codedText(text) {
+            return rom ? writeCodes(text, this.readCharacters()) : text;
+        },
+        // The name of a code from 0x80 in the fonts for texts, or ''
+        characterName(code) {
+            return rom ? this.readCharacters().nameOf.get(code) ?? '' : '';
+        },
+        // The characters outside ASCII in a text (with codes) that some of
+        // the fonts for texts don't have: [{ character, tables }]
+        missingCharacters(text) {
+            const { fontsWith } = this.readCharacters();
+            const codes = [...new Set(textCodes(text))].filter((code) => code >= 0x80);
+            return codes
+                .map((code) => ({
+                    character: this.characterName(code) || toHex(code, 2),
+                    tables: textFonts.filter((font) => !(fontsWith.get(code) ?? []).includes(font)),
+                }))
+                .filter(({ tables }) => tables.length > 0);
+        },
+        // The fonts for texts, for the preview: [{ table, height }]
+        textFonts() {
+            return rom ? textFonts.map((table) => ({ table, height: rom.fonts[table].glyph(0x41).height })) : [];
+        },
+        // What the sprite list says about a table, or null if it isn't a
+        // font for texts: { height, count, most, room }. `room` is 'page'
+        // if one more character fits where the font is, 'move' if the font
+        // has to be moved for it, 'full' if it has all it can have, and
+        // 'none' if there is no space.
+        fontInfo(table) {
+            if (!rom || !textFonts.includes(table)) {
+                return null;
+            }
+            const font = rom.fonts[table];
+            const image = font.glyph(0x41);
+            const index = Array.from({ length: 0x80 }, (_, i) => 0x80 + i).find((code) => !font.indices.includes(code));
+            let room = 'full';
+            if (index !== undefined) {
+                try {
+                    room = font.planGlyphs([{ index, image }]).isMoved ? 'move' : 'page';
+                } catch (error) {
+                    room = error.code === 'too-many-glyphs' ? 'full' : 'none';
+                }
+            }
+            return { height: image.height, count: font.indices.length, most: mostCharacters, room };
+        },
+        // What adding characters would do: { characters, withoutCode, rows,
+        // bytes, free, textPages }. `rows` are the fonts (planCharacters() in
+        // helpers/newCharacters.js), `bytes` the free space it takes and
+        // `free` what there is now. `textPages` are the pages where it takes
+        // the space that longer texts need (textPagesAfter()). It is tried on a copy of the ROM.
+        async planNewCharacters(text, chosen = () => true) {
+            const list = parseCharacters(text);
+            const codes = codesForNew(list, this.readCharacters());
+            const copy = WPCEdit.load(rom.toBytes());
+            const pages = copy.space.summary().pages;
+            const free = copy.space.summary().free;
+            const rows = await planCharacters(copy, textFonts, codes, chosen, pause);
+            return {
+                characters: [...codes],
+                withoutCode: list.filter((character) => !codes.has(character)),
+                rows,
+                bytes: free - copy.space.summary().free,
+                free,
+                textPages: textPagesAfter(pages, copy.space.summary().pages),
+            };
+        },
+        // Adds the characters of a plan to its fonts, as one change.
+        // Returns { error, msg }.
+        addCharacters(plan) {
+            const rows = plan.rows.filter((row) => row.willAdd);
+            if (rows.length === 0) {
+                return { error: true, msg: 'There is nothing to add.' };
+            }
+            const added = new Set(rows.flatMap((row) => row.pictures.map(({ code }) => code)));
+            const names = plan.characters.filter(([, code]) => added.has(code)).map(([character, code]) => [code, character]);
+            const own = names.filter(([code]) => !this.readCharacters().nameOf.has(code));
+            const result = this.change({
+                type: 'characters',
+                characters: names,
+                fonts: rows.map((row) => ({
+                    font: row.font,
+                    glyphs: row.pictures.map(({ code, image }) => ({ index: code, width: image.width, height: image.height, planes: image.planes.map(hexBytes) })),
+                })),
+            });
+            const number = rom.game.number;
+            if (!result.error && own.length > 0 && number !== undefined) {
+                this.characterNames = { ...this.characterNames, [number]: { ...this.characterNames[number], ...Object.fromEntries(own) } };
+            }
+            return result;
+        },
+        // A text (with codes) as a font shows it (drawText() in
+        // helpers/textPicture.js), with the plane of the picture
+        textPicture(table, text) {
+            const font = rom.fonts[table];
+            // The space between the characters is the byte before the
+            // pointers to them, and can be negative
+            const pointers = Math.min(...font.indices.map((index) => font.info(index).pointerAddress));
+            const spacing = (rom.toBytes()[pointers - 1] << 24) >> 24;
+            const picture = drawText(font, spacing, textCodes(text));
+            const nameOf = (code) => {
+                if (typeof code === 'string') {
+                    return code;
+                }
+                return code > 0x20 && code < 0x7f ? String.fromCharCode(code) : this.characterName(code) || toHex(code, 2);
+            };
+            return { ...picture, plane: packPixels(picture.pixels), missing: picture.missing.map(nameOf) };
         },
         // The other strings that share the place of a string (an edit
         // changes them too), as [{ key, table, entry }]
@@ -1021,6 +1195,12 @@ export const useMainStore = defineStore('mainStore', {
                     ? rom.fonts[change.font].usages(change.index)
                     : [{ font: change.font, index: change.index }, ...(change.also ?? [])];
                 own.forEach((u) => keys.add(`${u.font}:${u.index}`));
+            }
+            for (const change of flatChanges(this.changes).filter((c) => c.type === 'characters')) {
+                for (const { font, glyphs } of change.fonts) {
+                    const same = rom.fonts.filter((other) => other.address === rom.fonts[font].address);
+                    same.forEach((table) => glyphs.forEach((glyph) => keys.add(`${table.index}:${glyph.index}`)));
+                }
             }
             return keys;
         },
@@ -1173,6 +1353,7 @@ export const useMainStore = defineStore('mainStore', {
             for (const table of json.tables) {
                 for (const entry of table.entries) {
                     entry.key = pointerKey(entry.pointerAddress) ?? entry.key;
+                    entry.text = this.shownText(entry.text);
                 }
             }
             return json;
@@ -1214,6 +1395,7 @@ export const useMainStore = defineStore('mainStore', {
             const byKey = stringsByKey();
             // The texts that change, after the same check as in the edit dialog
             const texts = new Map();
+            const allowed = this.stringCharacters();
             const total = json.tables.reduce((sum, table) => sum + (table?.entries?.length ?? 0), 0);
             let compared = 0;
             for (const table of json.tables) {
@@ -1222,17 +1404,18 @@ export const useMainStore = defineStore('mainStore', {
                         onProgress(compared - 1, total, 'strings compared');
                         await pause();
                     }
-                    const { key, text } = item ?? {};
-                    if (typeof key !== 'string' || typeof text !== 'string') {
-                        report.errors.push({ key: String(key ?? '?'), text: String(text ?? ''), msg: 'It has no key or no text.' });
+                    const { key } = item ?? {};
+                    if (typeof key !== 'string' || typeof item?.text !== 'string') {
+                        report.errors.push({ key: String(key ?? '?'), text: String(item?.text ?? ''), msg: 'It has no key or no text.' });
                         continue;
                     }
+                    const text = item.text.normalize('NFC');
                     const entry = byKey.get(key);
                     if (!entry) {
                         report.errors.push({ key, text, msg: 'There is no such string in this ROM.' });
                         continue;
                     }
-                    if (text === entry.text) {
+                    if (this.codedText(text) === entry.text) {
                         report.unchanged++;
                         continue;
                     }
@@ -1244,19 +1427,20 @@ export const useMainStore = defineStore('mainStore', {
                         report.errors.push({ key, text, msg: 'It has the code \\x00, which would end the text.' });
                         continue;
                     }
-                    const clean = checkText(text, romCharacters, !hasLowerCase(entry.text));
+                    const clean = checkText(text, entry.text.includes('\\x') ? this.charactersFor(entry.text) : allowed, !hasLowerCase(entry.text));
                     if (clean.invalid.length > 0) {
                         report.errors.push({ key, text, msg: `It has ${clean.invalid.length == 1 ? 'a character' : 'characters'} the game can't show: ${clean.invalid.join(' ')}` });
                         continue;
                     }
-                    if (clean.text === entry.text) {
+                    const coded = this.codedText(clean.text);
+                    if (coded === entry.text) {
                         report.unchanged++;
                         continue;
                     }
                     if (clean.text !== text) {
                         report.upperCased++;
                     }
-                    texts.set(key, clean.text);
+                    texts.set(key, coded);
                 }
             }
             // The changes, place by place (see planTexts above)
@@ -1276,7 +1460,7 @@ export const useMainStore = defineStore('mainStore', {
                     done.push(change);
                 } catch (error) {
                     for (const key of [change.key, ...(change.also ?? [])]) {
-                        report.errors.push({ key, text: change.text, msg: error.message });
+                        report.errors.push({ key, text: this.shownText(change.text), msg: error.message });
                     }
                     // Some of its steps were done: build the copy again
                     if (stepsDone > 0) {

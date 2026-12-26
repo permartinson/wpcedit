@@ -173,7 +173,7 @@ export default {
         // "Sprite 0x41 (A), table 3, 8 × 10 pixels, placed at x 60, y 11"
         describeSprite(index, x, y) {
             const sprite = MainStore.getSpriteAt(this.table, index);
-            return `${spriteName(index, this.table)}, ${sprite.width} × ${sprite.height} pixels, placed at x ${x}, y ${y}`;
+            return `${spriteName(index, this.table, MainStore.fontInfo(this.table) ? MainStore.characterName(index) : "")}, ${sprite.width} × ${sprite.height} pixels, placed at x ${x}, y ${y}`;
         },
         mainDescription() {
             let description = this.describeSprite(this.planeIndices.current, this.xOffset0, this.yOffset0);
