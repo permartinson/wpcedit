@@ -68,10 +68,6 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 - **Tests:** a new view, window or dialog is added to `tests/screen/accessibility.spec.mjs` (axe) and, if it has new controls, to `tests/screen/keyboard.spec.mjs`. Keep `knownViolations` empty; the lint rules from `eslint-plugin-vuejs-accessibility` are errors.
 - **Before a release:** try the app with VoiceOver (Cmd-F5 on a Mac) in Safari: tab through each view, open a window, and check that what is read out makes sense.
 
-## Feature wishlist
-
-- Include a hex editor
-
 ## Known issues
 
 - Importing many changed strings at once takes time: a few seconds for every 100 changes, both when the file is checked and when it is imported. A way to make many changes in one go in WPCEdit.js would make it faster.
