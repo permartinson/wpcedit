@@ -5,6 +5,7 @@ import { useStorage } from '@vueuse/core';
 import { set, get } from "./idb.js";
 import { useSoundStore } from "./soundStore.js";
 import { pad, toHex } from "../helpers/formatting.js";
+import { describeChange, withUnmade } from "../helpers/unmadeChanges.js";
 import { writeBmp, mirrorBits, saveDataAsFile } from "../helpers/export.js";
 import { withUniqueNames, writeZip } from "../helpers/zip.js";
 import { checkText, hasLowerCase, textByteLength, textCodes } from "../helpers/strings.js";
@@ -745,6 +746,9 @@ export const useMainStore = defineStore('mainStore', {
             // The string changes, in order (see applyChange above). Saved
             // in IndexedDB with the original ROM.
             changes: [],
+            // The changes that couldn't be made again when the app started
+            // (see helpers/unmadeChanges.js)
+            unmadeChanges: [],
             // What the checksum view has asked for: null, { action: 'update' }
             // or { action: 'disable' }. Done on a copy when the ROM is saved.
             checksumChoice: null,
@@ -816,11 +820,9 @@ export const useMainStore = defineStore('mainStore', {
             }
             textFonts = rom.fonts.filter(isTextFont).map((font) => font.index);
             this.changes = [];
+            this.unmadeChanges = [];
             this.checksumChoice = edits?.checksumChoice ?? null;
-            const failed = this.replay(edits?.changes ?? []);
-            if (failed > 0) {
-                console.warn(`${failed} changes could not be made again.`);
-            }
+            this.replay(edits?.changes ?? []);
             this.maxFullFrameIndex = rom.fullFrames.count;
             this.stringLanguages = rom.strings.languages;
             if(this.stringLanguage >= this.stringLanguages) {
@@ -829,20 +831,36 @@ export const useMainStore = defineStore('mainStore', {
             this.afterChange();
             return { error: false, msg: '' };
         },
-        // Makes the changes on the working copy, in order, and keeps those
-        // that worked. Returns the number that failed.
+        // Makes the changes on the working copy, in order. Those that can't be
+        // made are put in unmadeChanges, which the user is told about.
         replay(changes) {
-            let failed = 0;
             for (const change of changes) {
+                stepsDone = 0;
                 try {
                     applyChange(change);
                     this.changes.push(change);
                 } catch (error) {
                     console.warn(error.message);
-                    failed++;
+                    if (stepsDone > 0) {
+                        rebuild(this.changes);
+                    }
+                    this.unmadeChanges.push({ position: this.changes.length, change });
                 }
             }
-            return failed;
+        },
+        // What the changes in unmadeChanges were, as texts for the user
+        describeUnmade() {
+            return this.unmadeChanges.flatMap(({ change }) => describeChange(change, (text) => this.shownText(text)));
+        },
+        // Removes them, when the user has said so
+        removeUnmade() {
+            this.unmadeChanges = [];
+            this.saveChanges();
+        },
+        // Saves the changes in the cache, also those that couldn't be made
+        saveChanges() {
+            const changes = withUnmade(this.changes, this.unmadeChanges);
+            set('romEdits', JSON.parse(JSON.stringify({ changes, checksumChoice: this.checksumChoice })));
         },
         // Updates what the views show after the working copy or the
         // checksum choice has changed, and saves the changes in the cache.
@@ -861,7 +879,7 @@ export const useMainStore = defineStore('mainStore', {
             characters = null;
             this.romIsAltered = this.changes.length > 0 || this.checksumChoice !== null;
             this.romRevision++;
-            set('romEdits', JSON.parse(JSON.stringify({ changes: this.changes, checksumChoice: this.checksumChoice })));
+            this.saveChanges();
         },
         // Runs one change and adds it to the list. Returns { error, msg }.
         change(change) {
@@ -1139,6 +1157,7 @@ export const useMainStore = defineStore('mainStore', {
             }
             rom.revert();
             this.changes = [];
+            this.unmadeChanges = [];
             this.checksumChoice = null;
             this.afterChange();
         },
@@ -1230,6 +1249,7 @@ export const useMainStore = defineStore('mainStore', {
             originalSha1 = null;
             originalRom = null;
             this.changes = [];
+            this.unmadeChanges = [];
             this.checksumChoice = null;
             set('romEdits',null);
             set('currentRomData',null);

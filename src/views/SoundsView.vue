@@ -140,8 +140,8 @@
       },
       setup() {
         const { game, fileName } = storeToRefs(MainStore);
-        const { system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision } = storeToRefs(SoundStore);
-        return { game, fileName, system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, soundRevision };
+        const { system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, unmadeCount, soundRevision } = storeToRefs(SoundStore);
+        return { game, fileName, system, files, missing, needsFirst, soundName, check, isReady, error, message, revision, changeCount, unmadeCount, soundRevision };
       },
       beforeRouteEnter() {
         MainStore.setViewTitle("Sounds");
@@ -299,7 +299,7 @@
           this.waiting = null;
         },
         replaceFiles() {
-          if (this.changeCount > 0) {
+          if (this.changeCount > 0 || this.unmadeCount > 0) {
             this.isLeaving = true;
           } else {
             this.removeFiles();

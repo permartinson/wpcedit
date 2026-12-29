@@ -21,6 +21,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { WPCEdit } from 'wpcedit';
 import { soundRomList } from '../../src/helpers/soundRomList.js';
 import { changedImageFile } from './asepriteFile.mjs';
+import { writeSaved } from './browserStorage.mjs';
 import { pageIsStill, withFades } from './waits.mjs';
 import { makeWav } from '../makeWav.mjs';
 import { makeZip } from '../makeZip.mjs';
@@ -95,6 +96,7 @@ const knownViolations = {
   'save dialog, checksum off': [],
   'unload warning': [],
   'error dialog': [],
+  'changes that are missing dialog': [],
 };
 
 const found = {};
@@ -194,6 +196,16 @@ test.describe('every view passes axe, apart from the known problems', () => {
     });
     await expect(page.locator('.alert-container').getByRole('button', { name: 'OK' })).toBeVisible();
     await check(page, 'error dialog');
+  });
+
+  test('changes that are missing when the app starts again', async ({ page }) => {
+    await loadRom(page);
+    // Enough of them to make the list scroll
+    const changes = Array.from({ length: 30 }, (_, n) => ({ type: 'image', index: 99990 + n, plane: '', mask: null, place: 'edit' }));
+    await writeSaved(page, 'romEdits', { changes, checksumChoice: null });
+    await page.reload();
+    await expect(page.getByRole('alertdialog', { name: 'Some changes are missing' })).toBeVisible();
+    await check(page, 'changes that are missing dialog');
   });
 
   test('full frames and the Aseprite import', async ({ page }) => {

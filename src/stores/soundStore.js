@@ -4,6 +4,7 @@ import { Pin2151Explorer } from 'pin2151explorer';
 import { get, set } from './idb.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
 import { makeOlderChanges } from '../helpers/olderChanges.js';
+import { withUnmade } from '../helpers/unmadeChanges.js';
 import { fileNameOf } from '../helpers/romFiles.js';
 
 // The sound ROMs of the opened game, as [{ path, bytes }], and the Rom from
@@ -18,6 +19,9 @@ let sounds = null;
 // { track, steps } with the number of the track. For games from before DCS they
 // are as in helpers/olderChanges.js.
 let changes = [];
+// The changes that couldn't be made again when the app started, as in
+// helpers/unmadeChanges.js
+let unmade = [];
 
 // How many sounds are read between the pauses that let the browser draw
 const soundsPerPause = 25;
@@ -26,6 +30,17 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 // A new sound as edit() wants it. Only the bytes are used, and they are what
 // is kept in the browser.
 const storedSound = (bytes) => new EncodedSound({ bytes, samples: new Int16Array(0), address: 0, level: 0, highCut: 0 });
+
+// What a change was, for the user
+const describeSoundChange = (change) => change.map(({ index, track }) => (track === undefined
+    ? `The sound ${sounds ? formatAddress(addressOf(index)) : `number ${index + 1}`}`
+    : `The track ${formatTrackNumber(track)}`));
+
+// Sounds from before DCS keep the name that they had from the start
+function addressOf(index) {
+    const { address, originalAddress = address } = sounds.sounds.info(index);
+    return originalAddress;
+}
 
 // Makes the changes on the sound ROMs as they were loaded. Throws if one of
 // them can't be made.
@@ -60,6 +75,8 @@ export const useSoundStore = defineStore('soundStore', {
         revision: 0,
         // How many changes there are to the sounds and tracks, for Undo
         changeCount: 0,
+        // How many changes couldn't be made again when the app started
+        unmadeCount: 0,
         // Counts up when sounds or tracks have changed, so that views read them again
         soundRevision: 0,
     }),
@@ -92,6 +109,7 @@ export const useSoundStore = defineStore('soundStore', {
         show(files, check) {
             const described = describeFiles(files);
             changes = [];
+            this.setUnmade([]);
             soundFiles = described.files.map(({ path, bytes }) => ({ path, bytes }));
             sounds = null;
             this.system = described.system;
@@ -118,25 +136,58 @@ export const useSoundStore = defineStore('soundStore', {
             this.saveChanges();
         },
         saveChanges() {
-            set('soundEdits', changes);
+            set('soundEdits', withUnmade(changes, unmade));
+        },
+        setUnmade(list) {
+            unmade = list;
+            this.unmadeCount = list.length;
+        },
+        // What the changes that couldn't be made were, as texts for the user
+        describeUnmade() {
+            return unmade.flatMap(({ change }) => describeSoundChange(change));
+        },
+        // Removes them, when the user has said so
+        removeUnmade() {
+            this.setUnmade([]);
+            this.saveChanges();
         },
         // Loads the sound ROMs again when the app starts: as they were loaded,
-        // and the changes, which are made again.
+        // and the changes, which are made again. Those that can't be made are
+        // kept, and the user is told about them.
         async restore() {
             const saved = await get('soundRoms');
             if (saved?.files?.length > 0) {
                 this.show(saved.files, saved.check);
+                this.makeAgain(await get('soundEdits') ?? []);
+            }
+        },
+        makeAgain(wanted) {
+            if (!sounds) {
+                this.setUnmade(wanted.map((change) => ({ position: 0, change })));
+                return;
+            }
+            try {
+                this.replay(wanted);
+                return;
+            } catch {
+                // One at a time, to find those that can be made
+            }
+            const failed = [];
+            for (const change of wanted) {
                 try {
-                    this.replay(await get('soundEdits') ?? []);
+                    this.replay([...changes, change]);
                 } catch (error) {
-                    console.warn(`The changes to the sounds could not be made again. ${error.message}`);
+                    console.warn(error.message);
+                    failed.push({ position: changes.length, change });
                 }
             }
+            this.setUnmade(failed);
         },
         clear() {
             soundFiles = [];
             sounds = null;
             changes = [];
+            unmade = [];
             this.$reset();
             set('soundRoms', null);
             set('soundEdits', null);
@@ -167,6 +218,7 @@ export const useSoundStore = defineStore('soundStore', {
         },
         revertAll() {
             this.replay([]);
+            this.setUnmade([]);
             this.saveChanges();
         },
         // Makes the changes on the sound ROMs as they were loaded. If one of

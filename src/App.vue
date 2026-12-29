@@ -5,10 +5,12 @@
         <component :is="Component" @modal="openModal" />
       </transition>
     </router-view>
+  <UnmadeChangesDialog></UnmadeChangesDialog>
 </template>
 
 <script>
 import TopBar from './components/ui/TopBar.vue';
+import UnmadeChangesDialog from './components/ui/modals/UnmadeChangesDialog.vue';
 import store from "./stores/store.js";
 import { storeToRefs } from 'pinia';
 import { useMainStore } from './stores/mainStore.js';
@@ -18,7 +20,8 @@ const MainStore = useMainStore(store);
 export default {
   name: 'App',
   components: {
-    TopBar
+    TopBar,
+    UnmadeChangesDialog
   },
   props: {
   },

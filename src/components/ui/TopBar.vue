@@ -8,7 +8,7 @@
     </div>
       <SaveRomDialog :show="showSaveDialog" @close="showSaveDialog = false"></SaveRomDialog>
       <AlertDialog :show="showAlert" title="Warning!" @cancel="cancel">
-        <p class="body-sm">You have made modifications to {{ romIsAltered ? 'this ROM' : 'the sounds' }}.</p>
+        <p class="body-sm">You have made modifications to {{ romIsAltered || unmadeChanges.length > 0 ? 'this ROM' : 'the sounds' }}.</p>
         <p class="body-sm">Make sure you save any changes you want to keep before unload, or they will be lost!</p>
         <CheckBox @change="checkboxClicked" :checked="false" label="Don't show this warning again" ref="alertCheck"></CheckBox>
         <div class="alert-footer">
@@ -42,10 +42,10 @@ export default {
         showBackButton: Boolean
     },
     setup() {
-      const { romIsLoaded, romIsAltered, fileName, warnings, game } = storeToRefs(MainStore);
-      const { changeCount: soundChangeCount } = storeToRefs(SoundStore);
+      const { romIsLoaded, romIsAltered, fileName, warnings, game, unmadeChanges } = storeToRefs(MainStore);
+      const { changeCount: soundChangeCount, unmadeCount: unmadeSoundCount } = storeToRefs(SoundStore);
       return {
-        romIsLoaded, romIsAltered, fileName, warnings, game, soundChangeCount
+        romIsLoaded, romIsAltered, fileName, warnings, game, unmadeChanges, soundChangeCount, unmadeSoundCount
       }
     },
     computed: {
@@ -103,7 +103,8 @@ export default {
         }
       },
       unload() {
-        if(this.hasChanges && this.warnings.unload < 1) {
+        const hasUnmade = this.unmadeChanges.length > 0 || this.unmadeSoundCount > 0;
+        if((this.hasChanges || hasUnmade) && this.warnings.unload < 1) {
           this.showAlert = true;
         } else {
           this.continueUnload();
