@@ -50,12 +50,12 @@ export default {
     const target = ref(null);
     const dmdIsVisible = ref(false);
     // lazy-load the dmds by only rendering when they appear on screen:
-    useIntersectionObserver(
+    const { stop } = useIntersectionObserver(
       target,
       ([{ isIntersecting }]) => {
-        // only trigger the state change once:
-        if(dmdIsVisible.value == false) {
-          dmdIsVisible.value = isIntersecting;
+        // once it has been drawn, there is nothing more to wait for:
+        if(isIntersecting) {
+          dmdIsVisible.value = true;
           stop();
         }
       },

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Harley-Davidson is played right. 67 of its tracks had wrong notes. A few tracks in most of the other games from before DCS sound a little different too, more as in the games.
 - No Fear and Congo have the right sounds whatever order the files come in. 46 of them could be wrong.
 - A game with a damaged track can be opened. The app tells which track it is.
+- Images that are drawn in the lists no longer stop other things that the page is loading.
 
 ## [0.19.0] - 2026-12-26
 
