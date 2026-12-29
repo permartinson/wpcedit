@@ -247,6 +247,22 @@ for (const [id, description] of Object.entries(screenRoms)) {
   });
 }
 
+test('the warning messages can be reset more than once', async ({ page }) => {
+  const [name] = romFiles;
+  test.skip(!name, `no ROM files found in ${romFolder}`);
+  const errors = await openApp(page);
+  await loadRom(page, name);
+  await openFromHome(page, 'Settings');
+  const message = page.getByRole('status');
+  const reset = page.getByRole('button', { name: 'Reset all warning messages' });
+  for (let i = 0; i < 2; i++) {
+    await reset.click();
+    await expect(message).toHaveText('');
+    await expect(message).toHaveText('All warning messages have been reset and will appear again.');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('every display style draws the preview image in the settings', async ({ page }) => {
   const name = romsById.values().next().value;
   test.skip(!name, `no ROM files found in ${romFolder}`);

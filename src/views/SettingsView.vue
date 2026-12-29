@@ -143,10 +143,12 @@
             }
         },
         resetWarnings() {
-            this.disableFeedbackClass = 'hidden';
+            // Without the text first, so that a screen reader reads it again
+            this.warningsFeedbackClass = 'hidden';
+            this.warningsFeedbackMsg = '';
             MainStore.resetWarnings();
             setTimeout(() => { // the delay is just to give a sense of process, just like the checksum view
-                this.warningsFeedbackMsg = 'All errors has been reset and will now appear again.';
+                this.warningsFeedbackMsg = 'All warning messages have been reset and will appear again.';
                 this.warningsFeedbackClass = 'show';
             }, 500);
         }
