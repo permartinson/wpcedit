@@ -415,6 +415,10 @@ export default {
             this.blendOffset = 1;
             this.merge0Offset = 2;
             this.merge1Offset = 3;
+            // A chosen end before the image shown is from another range
+            if(this.rangeEnd < this.planeIndices.current) {
+                this.rangeEnd = null;
+            }
         },
         rangeFrom() {
             return this.planeIndices.current;
@@ -529,7 +533,11 @@ export default {
         }
     },
     updated() {
+        // The window has been opened or closed, so nothing is left from the
+        // image before
         this.offset = 0;
+        this.rangeEnd = null;
+        this.exportError = '';
         this.setInitValues();
     }
 }

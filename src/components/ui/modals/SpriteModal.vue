@@ -354,6 +354,7 @@ export default {
     },
     updated() {
         this.offset = 0;
+        this.exportError = '';
         this.setInitValues();
         this.prevTable = this.table; // flag to see if a new table was entered
     }

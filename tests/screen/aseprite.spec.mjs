@@ -65,6 +65,23 @@ test('images and sprite tables are exported as Aseprite files', async ({ page })
   expect(pairs.sprite.userData.properties.shades).toBe(4);
   expect(pairs.sprite.frames.map((frame) => frame.cels.at(-1).userData.properties.image)).toEqual([2, 4]);
 
+  // The chosen end is kept while it can be used, and is not left from
+  // another image
+  const rangeEnd = window.getByRole('spinbutton', { name: 'Last image of the range' });
+  await window.getByRole('button', { name: 'Next image' }).click();
+  await expect(rangeEnd).toHaveValue('5');
+  await window.getByRole('button', { name: 'Previous image' }).click();
+  await rangeEnd.fill('2');
+  await window.getByRole('button', { name: 'Next image' }).click();
+  await expect(rangeEnd).toHaveValue('18');
+  await window.getByRole('button', { name: 'Previous image' }).click();
+  await rangeEnd.fill('5');
+  await page.keyboard.press('Escape');
+  await expect(window).toHaveCount(0);
+  await page.locator('.list-item-fullframe').nth(2).click();
+  await expect(rangeEnd).toHaveValue('17');
+  await rangeEnd.fill('5');
+
   // Without "Blend with": one button per plane, in two colors
   await window.getByText(/^Blend with index/).click();
   await expect(window.getByRole('checkbox', { name: /^Blend with/ })).not.toBeChecked();

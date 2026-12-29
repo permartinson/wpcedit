@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If the browser has removed the ROM that was open, the app starts without a ROM and tells why. It looked as if the ROM was still open, but every view was empty.
 - An Aseprite file that wasn't exported from WPC Edit can be imported also when a hidden layer has more colors.
 - The buttons for the next page and the next image stop at the last one, and lists with several pages say which page is shown.
+- "Export range" for full frame images no longer uses the last image that was chosen for another image.
 
 ## [0.19.0] - 2026-12-26
 
