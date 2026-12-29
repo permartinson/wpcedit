@@ -113,7 +113,7 @@ describe('changes to the sounds', () => {
   const tone = Int16Array.from({ length: 24000 }, (_, i) => 5000 * Math.sin(i / 9));
   const { bytes } = DCSExplorer.load([u2, u3]).sounds.encode(2, tone);
   const good = [{ index: 2, bytes }];
-  const bad = [{ index: 2, bytes }, { index: 0, bytes }]; // no room for the second
+  const bad = [{ index: 2, bytes }, { index: 9, bytes }]; // there is no sound 9
   let store;
 
   async function startWith(changes, files = [{ path: 'u2', bytes: u2 }, { path: 'u3', bytes: u3 }]) {
@@ -128,7 +128,7 @@ describe('changes to the sounds', () => {
     await startWith([bad, good, bad]);
     expect(store).toMatchObject({ changeCount: 1, unmadeCount: 2 });
     expect(store.samplesOf(2).some((sample) => sample !== 0)).toBe(true);
-    expect(store.describeUnmade()).toEqual(['The sound 102000', 'The sound 100010', 'The sound 102000', 'The sound 100010']);
+    expect(store.describeUnmade()).toEqual(['The sound 102000', 'The sound number 10', 'The sound 102000', 'The sound number 10']);
     store.undo();
     expect(saved.get('soundEdits')).toEqual([bad, bad]);
     store.removeUnmade();

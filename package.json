@@ -24,15 +24,15 @@
     "@pixi/filter-adjustment": "^5.1.1",
     "@pixi/filter-advanced-bloom": "^5.1.1",
     "@vueuse/core": "^9.12.0",
-    "dcsexplorer": "^0.7.0",
+    "dcsexplorer": "^0.10.0",
     "idb": "^7.1.1",
-    "pin2151explorer": "^0.3.0",
+    "pin2151explorer": "^0.5.1",
     "pinia": "^2.0.30",
     "pixi.js": "^7.1.2",
     "register-service-worker": "^1.7.2",
     "vue": "^3.2.13",
     "vue-router": "^4.1.6",
-    "wpcedit": "^1.9.0"
+    "wpcedit": "^1.14.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

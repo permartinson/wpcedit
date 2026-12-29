@@ -39,14 +39,21 @@ export function describeTrack(track) {
         number: track.number,
         name: formatTrackNumber(track.number),
         about: [parts.length > 0 && formatDuration(track.duration), `channel ${track.channel}`].filter(Boolean).join(', '),
-        note: track.deferredTrack === undefined
-            ? ''
-            : `Asks for track ${formatTrackNumber(track.deferredTrack)}, which starts when the music is ready for it.`,
+        note: noteAbout(track),
         isPlayable: items.length > 0,
         isEdited: track.isEdited,
         canEdit: track.sounds.length > 0 || track.isEdited,
         parts,
     };
+}
+
+function noteAbout({ isDamaged, deferredTrack }) {
+    if (isDamaged) {
+        return 'It is damaged, so it can\'t be played or changed.';
+    }
+    return deferredTrack === undefined
+        ? ''
+        : `Asks for track ${formatTrackNumber(deferredTrack)}, which starts when the music is ready for it.`;
 }
 
 // What the player calls a track that is playing. A sound has its index.

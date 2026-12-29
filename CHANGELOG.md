@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The libraries are updated: WPCEdit.js to 1.14.0, DCSExplorer.js to 0.10.0 and Pin2151Explorer.js to 0.5.1. With WPCEdit.js 1.14.0, Addams Family Values and Hot Shot Basketball show more of the game (such as the high scores), and "GREG MCKAY" in Dirty Harry can be longer than before.
+
 ### Fixed
 - Changes are not lost without a word when they can't be made again as the app starts, for example after an update. The app tells which they are, and keeps them until you remove them. When one change to the sounds couldn't be made, all of them were missing.
+- Medieval Madness 1.09b and 1.09c can be opened.
+- The sounds of Doctor Who, White Water and Hot Shot Basketball can be opened. The app said that U18 was missing.
+- Harley-Davidson is played right. 67 of its tracks had wrong notes. A few tracks in most of the other games from before DCS sound a little different too, more as in the games.
+- No Fear and Congo have the right sounds whatever order the files come in. 46 of them could be wrong.
+- A game with a damaged track can be opened. The app tells which track it is.
 
 ## [0.19.0] - 2026-12-26
 

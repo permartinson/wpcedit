@@ -212,7 +212,8 @@ describe('replacing sounds', () => {
 
   it('changes nothing if one of the sounds doesn\'t fit', () => {
     store.replaceSounds([{ index: 2, sound }]);
-    expect(() => store.replaceSounds([{ index: 2, sound }, { index: 0, sound }])).toThrow(/room for 16/);
+    const tooLong = { bytes: Uint8Array.from({ length: 0x80000 }, (_, i) => sound.bytes[i] ?? 0) };
+    expect(() => store.replaceSounds([{ index: 2, sound }, { index: 0, sound: tooLong }])).toThrow(/free space/);
     expect(store.changeCount).toBe(1);
     expect(isSilent()).toBe(false);
   });
@@ -268,6 +269,11 @@ describe('texts', () => {
     expect(listText([])).toBe('');
     expect(listText(chipNames([2, 3, 5]))).toBe('U2, U3 and U5');
     expect([0.456, 59.96, 75.24, 600].map(formatDuration)).toEqual(['0.46 s', '1:00.0', '1:15.2', '10:00.0']);
+  });
+
+  it('tells about a track that is damaged', () => {
+    const track = { number: 3, channel: 0, duration: 0, sounds: [], events: [], isDamaged: true, isEdited: false };
+    expect(describeTrack(track)).toMatchObject({ note: expect.stringContaining('damaged'), isPlayable: false, canEdit: false });
   });
 
   it('divides a track into intro and loop, and searches', async () => {

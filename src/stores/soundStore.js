@@ -33,13 +33,14 @@ const storedSound = (bytes) => new EncodedSound({ bytes, samples: new Int16Array
 
 // What a change was, for the user
 const describeSoundChange = (change) => change.map(({ index, track }) => (track === undefined
-    ? `The sound ${sounds ? formatAddress(addressOf(index)) : `number ${index + 1}`}`
+    ? `The sound ${nameOfSound(index)}`
     : `The track ${formatTrackNumber(track)}`));
 
-// Sounds from before DCS keep the name that they had from the start
-function addressOf(index) {
-    const { address, originalAddress = address } = sounds.sounds.info(index);
-    return originalAddress;
+// The name in the Sounds view, or a number when the sound can't be read. Sounds
+// from before DCS keep the name that they had from the start.
+function nameOfSound(index) {
+    const info = sounds?.sounds.info(index);
+    return info ? formatAddress(info.originalAddress ?? info.address) : `number ${index + 1}`;
 }
 
 // Makes the changes on the sound ROMs as they were loaded. Throws if one of
