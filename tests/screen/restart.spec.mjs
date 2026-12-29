@@ -62,7 +62,7 @@ test('the app tells when the browser can\'t keep the work', async ({ page }) => 
   });
   await page.locator('.navigation').getByText('Checksum and metadata').click();
   await page.getByRole('button', { name: 'Disable checksum' }).click();
-  const notice = page.getByRole('alert').filter({ hasText: 'Your work can\'t be kept in this browser' });
+  const notice = page.locator('.notice').filter({ hasText: 'Your work can\'t be kept in this browser' });
   await expect(notice).toBeVisible();
   // It is below the view, not on top of it
   const [view, bar] = await Promise.all([page.locator('.views').boundingBox(), page.locator('.notices').boundingBox()]);

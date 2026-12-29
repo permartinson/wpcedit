@@ -1,7 +1,9 @@
 
 import { register } from 'register-service-worker'
+import { newVersionIsReady, versionHasChanged } from './stores/appUpdate.js'
 
 if (import.meta.env.PROD) {
+  navigator.serviceWorker?.addEventListener('controllerchange', versionHasChanged)
   register(`${import.meta.env.BASE_URL}service-worker.js`, {
     ready () {
       console.log(
@@ -18,8 +20,8 @@ if (import.meta.env.PROD) {
     updatefound () {
       console.log('New content is downloading.')
     },
-    updated () {
-      console.log('New content is available; please refresh.')
+    updated (registration) {
+      newVersionIsReady(registration)
     },
     offline () {
       console.log('No internet connection found. App is running in offline mode.')

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The app tells if the browser can't keep your work, since its storage is full or turned off, so that you can save the ROM before you close the page.
+- The app tells when there is a new version of it, and "Update now" changes to it. The ROM and the changes stay open. Before, the new version came only after every tab with the app had been closed.
 
 ### Changed
 - The libraries are updated: WPCEdit.js to 1.14.0, DCSExplorer.js to 0.10.0 and Pin2151Explorer.js to 0.5.1. With WPCEdit.js 1.14.0, Addams Family Values and Hot Shot Basketball show more of the game (such as the high scores), and "GREG MCKAY" in Dirty Harry can be longer than before.
