@@ -1,6 +1,7 @@
 // Tests for the checksum tools and for loading the last ROM from the cache.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { set } from '../src/stores/idb.js';
 import { useMainStore } from '../src/stores/mainStore.js';
 import { romFolder, romFiles, readRom } from './romFiles.js';
 
@@ -118,6 +119,23 @@ describe('with ROM files', () => {
       await settled();
       expect(restarted.currentRomData).toBeNull();
       expect(restarted.romIsLoaded).toBe(false);
+    });
+
+    it.each([
+      ['is gone from the browser', undefined, /browser has removed/],
+      ['can\'t be read any more', new Uint8Array(1000), /is not open any more/],
+    ])('tells why and starts without a ROM when the last one %s', async (_, data, reason) => {
+      store.loadRom(readRom(name), name);
+      await settled();
+      await set('currentRomData', data);
+
+      setActivePinia(createPinia());
+      const restarted = useMainStore();
+      expect(restarted.romIsLoaded).toBe(true);
+      await restarted.getRomFromCache();
+      expect(restarted.romIsLoaded).toBe(false);
+      expect(restarted.reopenError).toMatch(reason);
+      expect(restarted.reopenError).toContain(name);
     });
   });
 });

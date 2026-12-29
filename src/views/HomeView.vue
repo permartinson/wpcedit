@@ -69,10 +69,22 @@
           }
       },
       setup() {
-        const { romIsLoaded, agreedDisclaimer } = storeToRefs(MainStore);
+        const { romIsLoaded, agreedDisclaimer, reopenError } = storeToRefs(MainStore);
         return {
           romIsLoaded,
-          agreedDisclaimer
+          agreedDisclaimer,
+          reopenError
+        }
+      },
+      watch: {
+        reopenError: {
+          immediate: true,
+          handler(message) {
+            if(message) {
+              this.showErrorMessage(message);
+              MainStore.reopenError = '';
+            }
+          }
         }
       },
       beforeRouteEnter() {

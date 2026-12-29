@@ -721,6 +721,9 @@ export const useMainStore = defineStore('mainStore', {
         return {
             romIsLoaded: useStorage('romIsLoaded',false),
             romIsAltered: useStorage('romIsAltered',false),
+            // Why the last ROM couldn't be opened again when the app started,
+            // as a text for the user
+            reopenError: '',
             viewTitle: 'WPC Edit',
             fileName: useStorage('fileName',''),
             maxFullFrameIndex: useStorage('maxFullFrameIndex',0),
@@ -779,12 +782,34 @@ export const useMainStore = defineStore('mainStore', {
         // loaded, and the changes made to it, which are made again.
         async getRomFromCache() {
             const cachedFileName = this.fileName;
-            const value = await get('currentRomData');
-            if (value != null) {
-                const edits = await get('romEdits');
-                this.loadRom(value, cachedFileName, edits ?? null);
-                await useSoundStore().restore();
+            let value;
+            let edits;
+            try {
+                value = await get('currentRomData');
+                edits = await get('romEdits');
+            } catch (error) {
+                this.failToReopen(`The browser can't read what WPC Edit has saved in it. ${error.message}`);
+                return;
             }
+            if (value == null) {
+                this.unloadRom();
+                this.failToReopen('The browser has removed what WPC Edit had saved in it.');
+                return;
+            }
+            const result = this.loadRom(value, cachedFileName, edits ?? null);
+            if (result.error) {
+                this.failToReopen(result.msg);
+                return;
+            }
+            await useSoundStore().restore();
+        },
+        // When the app starts and the last ROM can't be opened again: the app
+        // is as without a ROM, and the user is told why. What is saved in the
+        // browser stays there until another ROM is opened.
+        failToReopen(reason) {
+            this.reopenError = `${this.fileName || 'The ROM'} is not open any more. ${reason} Open the file again to go on. Changes that you had not saved in a file are gone.`;
+            this.romIsLoaded = false;
+            this.romIsAltered = false;
         },
         // Loads a ROM. `edits` ({ changes, checksumChoice }) are made again
         // on it; without them, any changes from before are forgotten.
