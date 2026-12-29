@@ -92,6 +92,7 @@ import MainDmd from '../../dmd/MainDmd.vue';
 import SubDmd from '../../dmd/SubDmd.vue';
 import CheckBox from '../../ui/CheckBox.vue';
 import { toHex } from '../../../helpers/formatting.js';
+import { stepIndex } from '../../../helpers/stepping.js';
 import { imageInfoText } from '../../../helpers/imageInfo.js';
 import { storeToRefs } from 'pinia';
 import store from "../../../stores/store.js";
@@ -323,15 +324,27 @@ export default {
             }
         },
         goToNextBlendPlane() {
-            this.blendOffset++;
+            if(this.planeIndices.blend < this.maxFullFrameIndex - 1) {
+                this.blendOffset++;
+            }
         },
         goToPrevBlendPlane() {
-            this.blendOffset--;
+            if(this.planeIndices.blend > 0) {
+                this.blendOffset--;
+            }
+        },
+        // The last of the images on top that move when this one does: both of
+        // them if in blend mode
+        lastOnTop(index) {
+            return this.doBlend ? Math.max(this.planeIndices.merge0, this.planeIndices.merge1) : index;
         },
         goToNextMerge0Plane() {
             let offset = 1;
             if(this.doInBetween0 && this.doBlend) { // in-betweening will only render evey other frame, so we need to skip one
                 offset = 2;
+            }
+            if(this.lastOnTop(this.planeIndices.merge0) + offset >= this.maxFullFrameIndex) {
+                return;
             }
             this.merge0Offset += offset;
             if(this.doBlend) { // syncronize if in blend mode
@@ -355,6 +368,9 @@ export default {
             if(this.doInBetween1 && this.doBlend) { // in-betweening will only render evey other frame, so we need to skip one
                 offset = 2;
             }
+            if(this.lastOnTop(this.planeIndices.merge1) + offset >= this.maxFullFrameIndex) {
+                return;
+            }
             this.merge1Offset+=offset;
             if(this.doBlend) { // syncronize if in blend mode
                 this.merge0Offset += offset;
@@ -372,25 +388,25 @@ export default {
                 }
             }
         },
-        goNext() {
-            this.offset++;
+        goTo(index) {
+            this.offset = index - this.index;
             this.setInitValues();
+        },
+        goNext() {
+            this.goTo(this.imageAfter(this.planeIndices.current, 1));
         },
         goPrev() {
-            if(this.planeIndices.current > 0) {
-                this.offset--;
-            }
-            this.setInitValues();
+            this.goTo(this.imageAfter(this.planeIndices.current, -1));
         },
         goN2() {
-            this.offset+=2;
-            this.setInitValues();
+            this.goTo(this.imageAfter(this.planeIndices.current, 2));
         },
         goP2() {
-            if(this.planeIndices.current > 0) {
-                this.offset-=2;
-            }
-            this.setInitValues();
+            this.goTo(this.imageAfter(this.planeIndices.current, -2));
+        },
+        // The image so many steps away, or the first or the last
+        imageAfter(index, steps) {
+            return stepIndex(index, steps, this.maxFullFrameIndex);
         },
         setInitValues() {
             // reset the values

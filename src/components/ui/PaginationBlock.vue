@@ -1,8 +1,9 @@
 <template>
     <div class="pagination">
-        <StandardButton @click="this.$emit('prev')" size="small"><SmallIcon type="left"></SmallIcon> Previous page</StandardButton>
-        <StandardButton @click="this.$emit('next')" size="small">Next page<SmallIcon type="right"></SmallIcon></StandardButton>
-        <MinimalButton @click="this.$emit('start')" size="small">Go to first page</MinimalButton>
+        <StandardButton @click="goTo(page - 1)" size="small" :aria-disabled="page === 0"><SmallIcon type="left"></SmallIcon> Previous page</StandardButton>
+        <StandardButton @click="goTo(page + 1)" size="small" :aria-disabled="page >= pageCount - 1">Next page<SmallIcon type="right"></SmallIcon></StandardButton>
+        <MinimalButton @click="goTo(0)" size="small">Go to first page</MinimalButton>
+        <p class="label-sm" role="status">Page {{ page + 1 }} of {{ pageCount }}</p>
     </div>
 </template>
 
@@ -10,6 +11,7 @@
 import MinimalButton from './buttons/MinimalButton.vue'
 import StandardButton from './buttons/StandardButton.vue'
 import SmallIcon from '../icons/SmallIcon.vue'
+import { stepIndex } from '../../helpers/stepping.js'
 
 export default {
   name: 'PaginationBlock',
@@ -18,6 +20,18 @@ export default {
         StandardButton,
         SmallIcon
     },
+  props: {
+    // From 0
+    page: { type: Number, required: true },
+    pageCount: { type: Number, required: true }
+  },
+  // `go` has the page to show
+  emits: ['go'],
+  methods: {
+    goTo(page) {
+      this.$emit('go', stepIndex(page, 0, this.pageCount));
+    }
+  }
 }
 </script>
 

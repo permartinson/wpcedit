@@ -73,6 +73,7 @@ import MainDmd from '../../dmd/MainDmd.vue';
 import SubDmd from '../../dmd/SubDmd.vue';
 import OffsetControl from '../../ui/OffsetControl.vue';
 import { spriteName, toHex } from '../../../helpers/formatting.js';
+import { stepInList } from '../../../helpers/stepping.js';
 import { storeToRefs } from 'pinia';
 import store from "../../../stores/store.js";
 import { imageInfoText } from '../../../helpers/imageInfo.js';
@@ -222,30 +223,30 @@ export default {
             }
         },
         goToNextBlendPlane() {
-            this.blendOffset++;
+            this.blendOffset = this.spriteAfter(this.planeIndices.blend, 1) - this.planeIndices.current;
         },
         goToPrevBlendPlane() {
-            this.blendOffset--;
+            this.blendOffset = this.spriteAfter(this.planeIndices.blend, -1) - this.planeIndices.current;
+        },
+        goTo(index) {
+            this.offset = index - this.index;
+            this.setInitValues();
         },
         goNext() {
-            this.offset++;
-            this.setInitValues();
+            this.goTo(this.spriteAfter(this.planeIndices.current, 1));
         },
         goPrev() {
-            if(this.planeIndices.current > 0) {
-                this.offset--;
-            }
-            this.setInitValues();
+            this.goTo(this.spriteAfter(this.planeIndices.current, -1));
         },
         goN2() {
-            this.offset+=2;
-            this.setInitValues();
+            this.goTo(this.spriteAfter(this.planeIndices.current, 2));
         },
         goP2() {
-            if(this.planeIndices.current > 0) {
-                this.offset-=2;
-            }
-            this.setInitValues();
+            this.goTo(this.spriteAfter(this.planeIndices.current, -2));
+        },
+        // The sprite of the table so many steps away, or the first or the last
+        spriteAfter(index, steps) {
+            return stepInList(MainStore.spriteTableMap?.[this.table] ?? [], index, steps);
         },
         moveSprite0X(amount) {
             this.xOffset0 += amount;
@@ -261,7 +262,7 @@ export default {
         },
         setInitValues() {
             // reset the values
-            this.blendOffset = 1;
+            this.blendOffset = this.spriteAfter(this.planeIndices.current, 1) - this.planeIndices.current;
             // only reset the offset if we entered a new table, otherwise we want to 
             // keep the offset so we quickly may step through animations:
             if (this.table != this.prevTable) {

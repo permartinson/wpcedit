@@ -7,7 +7,7 @@
             <CheckBox label="Show only changed" :checked="onlyChanged" @change="setOnlyChanged"></CheckBox>
           </ImageEditControls>
           <p v-if="onlyChanged" class="label-md status" role="status">{{ statusText }}</p>
-          <PaginationBlock v-if="settings.dmdsPerPage>0 && !onlyChanged" class="pagination" @next="nextPage" @prev="prevPage" @start="startPage"></PaginationBlock>
+          <PaginationBlock v-if="settings.dmdsPerPage>0 && !onlyChanged" class="pagination" :page="currPage" :pageCount="pageCount" @go="currPage = $event"></PaginationBlock>
             <SpriteList v-for="(entry, position) in tableMap" :key="`${entry.table}-${romRevision}-${onlyChanged}`" :table="entry.indices" :table-index="entry.table" :changed="changed" @openModal="openModal"
               :tab-start="tableStarts[position]" :tab-limit="tabLimit">
               Sprite
@@ -109,6 +109,10 @@
         }
         return tables;
       },
+      // One table on each page
+      pageCount() {
+        return Math.max(1, this.spriteTableMap.length);
+      },
       statusText() {
         const count = this.spriteCount;
         return count == 0 ? 'No sprite has been changed.' : `${count} changed ${count == 1 ? 'sprite' : 'sprites'}`;
@@ -136,15 +140,6 @@
       },
       setOnlyChanged(state) {
         this.onlyChanged = state;
-      },
-      nextPage() {
-        this.currPage++;
-      },
-      prevPage() {
-        this.currPage = Math.max(0,this.currPage-1);
-      },
-      startPage() {
-        this.currPage = 0;
       },
       showMoreInTabOrder() {
         const first = this.tabLimit;
