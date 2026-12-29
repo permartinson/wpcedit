@@ -1,15 +1,21 @@
 <template>
-  <TopBar :showBackButton="!isAtHomeView" :title="viewTitle"/>
-    <router-view v-slot="{ Component, route }">
-      <transition :name="route.meta.transition">
-        <component :is="Component" @modal="openModal" />
-      </transition>
-    </router-view>
+  <div class="app-layout">
+    <TopBar :showBackButton="!isAtHomeView" :title="viewTitle"/>
+    <div class="views">
+      <router-view v-slot="{ Component, route }">
+        <transition :name="route.meta.transition">
+          <component :is="Component" @modal="openModal" />
+        </transition>
+      </router-view>
+    </div>
+    <NoticeBar></NoticeBar>
+  </div>
   <UnmadeChangesDialog></UnmadeChangesDialog>
 </template>
 
 <script>
 import TopBar from './components/ui/TopBar.vue';
+import NoticeBar from './components/ui/NoticeBar.vue';
 import UnmadeChangesDialog from './components/ui/modals/UnmadeChangesDialog.vue';
 import store from "./stores/store.js";
 import { storeToRefs } from 'pinia';
@@ -21,6 +27,7 @@ export default {
   name: 'App',
   components: {
     TopBar,
+    NoticeBar,
     UnmadeChangesDialog
   },
   props: {
@@ -87,6 +94,20 @@ export default {
   #app {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* The notices are below the views, so that they never cover anything */
+  .app-layout {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .views {
+    position: relative;
+    flex: 1;
+    min-height: 0;
   }
 
   .scroll-area {

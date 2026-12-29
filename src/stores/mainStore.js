@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { toRaw } from 'vue';
 import { WPCEdit, DmdImage } from 'wpcedit';
 import { useStorage } from '@vueuse/core';
-import { set, get } from "./idb.js";
+import { set, get } from "./cache.js";
 import { useSoundStore } from "./soundStore.js";
 import { pad, toHex } from "../helpers/formatting.js";
 import { describeChange, withUnmade } from "../helpers/unmadeChanges.js";

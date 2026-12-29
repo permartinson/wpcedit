@@ -97,6 +97,7 @@ const knownViolations = {
   'unload warning': [],
   'error dialog': [],
   'changes that are missing dialog': [],
+  'notice': [],
 };
 
 const found = {};
@@ -206,6 +207,17 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await page.reload();
     await expect(page.getByRole('alertdialog', { name: 'Some changes are missing' })).toBeVisible();
     await check(page, 'changes that are missing dialog');
+  });
+
+  test('the notice at the bottom of the page', async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      };
+    });
+    await loadRom(page);
+    await expect(page.locator('.notice')).toBeVisible();
+    await check(page, 'notice');
   });
 
   test('full frames and the Aseprite import', async ({ page }) => {

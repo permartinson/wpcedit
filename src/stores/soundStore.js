@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { DCSExplorer, EncodedSound, formatAddress, formatTrackNumber } from 'dcsexplorer';
 import { Pin2151Explorer } from 'pin2151explorer';
-import { get, set } from './idb.js';
+import { get, set } from './cache.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
 import { makeOlderChanges } from '../helpers/olderChanges.js';
 import { withUnmade } from '../helpers/unmadeChanges.js';
