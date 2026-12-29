@@ -40,6 +40,8 @@ describe('the list of known sound ROMs', () => {
   it('tells which sound system a game has', () => {
     expect(findGame('50059')).toMatchObject({ name: 'Medieval Madness', sound: 'dcs' });
     expect(findGame('50020')).toMatchObject({ sound: 'before-dcs' });
+    expect(findGame('60022')).toMatchObject({ name: 'Addams Family Values', sound: 'dcs' });
+    expect(findGame('60017')).toMatchObject({ name: 'Hot Shot Basketball', sound: 'before-dcs' });
     expect(findGame(null)).toBeNull();
   });
 });
@@ -49,6 +51,12 @@ describe('planning which sound ROMs to use', () => {
     const plan = planSoundFiles({ incoming: [file('a/u3', u3), file('a/u2', u2)], game });
     expect(paths(plan)).toEqual(['a/u2', 'a/u3']);
     expect(plan).toMatchObject({ check: 'same', replaced: [], leftOut: [] });
+  });
+
+  it('tells when the sounds of a game can\'t be read', () => {
+    for (const [number, name] of [['10002', 'Strike Master'], ['10007', 'League Champ']]) {
+      expect(planSoundFiles({ incoming: [file('u2', u2)], game: { number, name } })).toEqual({ error: `WPC Edit can't read the sounds of ${name}.` });
+    }
   });
 
   it('adds one file at a time, in any order', () => {

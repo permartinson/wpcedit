@@ -1,7 +1,8 @@
 // The WPC games and their known sound ROMs, to tell which game a sound ROM is
 // for. `number` is the game's number in its service menu, and `roms` has the
 // CRC-32 of each known version of every chip. `sound` is the sound system:
-// 'dcs' or 'before-dcs'.
+// 'dcs' or 'before-dcs', or 'unsupported' for the games that no library can
+// read the sounds of.
 //
 // The numbers come from the game definitions of PinMAME, December 2026
 // (https://github.com/vpinball/pinmame, src/wpc), and from SlugFest itself.
@@ -13,6 +14,14 @@ export const soundRomList = [
     sound: 'before-dcs',
     roms: {
       U18: ['73d19698', '131ae471'],
+    },
+  },
+  {
+    number: 60022,
+    name: 'Addams Family Values',
+    sound: 'dcs',
+    roms: {
+      U2: ['1aa878fc'],
     },
   },
   {
@@ -226,6 +235,15 @@ export const soundRomList = [
     },
   },
   {
+    number: 60017,
+    name: 'Hot Shot Basketball',
+    sound: 'before-dcs',
+    roms: {
+      U14: ['a3ccf557'],
+      U18: ['a0e5beba'],
+    },
+  },
+  {
     number: 50012,
     name: 'Hurricane',
     sound: 'before-dcs',
@@ -313,6 +331,12 @@ export const soundRomList = [
       U4: ['0aebcd77', 'f82481cd'],
       U5: ['f18ad10b', '5adb2d4c'],
     },
+  },
+  {
+    number: 10007,
+    name: 'League Champ',
+    sound: 'unsupported',
+    roms: {},
   },
   {
     number: 50002,
@@ -494,7 +518,7 @@ export const soundRomList = [
   {
     number: 10002,
     name: 'Strike Master',
-    sound: 'before-dcs',
+    sound: 'unsupported',
     roms: {},
   },
   {

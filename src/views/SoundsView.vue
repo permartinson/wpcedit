@@ -4,9 +4,10 @@
             <div class="content-wrapper sounds">
                 <p v-if="message" class="body-sm notice"><LargeIcon type="info"></LargeIcon><span>{{ message }}</span></p>
                 <p v-if="error" class="body-sm notice" role="alert"><LargeIcon type="warning"></LargeIcon><span>The sounds can't be read: {{ error }}</span></p>
-                <SoundRomLoader v-if="!isReady && !error" :files="files" :missing="missing" :needsFirst="needsFirst" :isOlder="isOlder" @chosen="addFiles"></SoundRomLoader>
+                <p v-if="unreadable" class="body-sm">{{ unreadable }}</p>
+                <SoundRomLoader v-else-if="!isReady && !error" :files="files" :missing="missing" :needsFirst="needsFirst" :isOlder="isOlder" @chosen="addFiles"></SoundRomLoader>
 
-                <div v-if="files.length > 0" class="about">
+                <div v-if="files.length > 0 && !unreadable" class="about">
                     <p v-if="checkText" class="body-sm">{{ checkText }}</p>
                     <p v-if="damagedText" class="body-sm">{{ damagedText }}</p>
                     <StandardButton size="small" @click="replaceFiles">Replace sound ROMs</StandardButton>
@@ -82,8 +83,8 @@
     import { useMainStore } from '../stores/mainStore.js';
     import { useSoundStore } from '../stores/soundStore.js';
     import { readRomFiles } from '../helpers/romFiles.js';
-    import { findGame } from '../helpers/knownSoundRoms.js';
-    import { listText } from '../helpers/soundRoms.js';
+    import { findGame, hasUnreadableSounds } from '../helpers/knownSoundRoms.js';
+    import { listText, unreadableText } from '../helpers/soundRoms.js';
     import { describeTrack, searchSounds, searchTracks, soundsText, trackKey } from '../helpers/soundText.js';
     import { createSoundPlayer } from '../helpers/soundPlayer.js';
     import { saveDataAsFile, saveZipAsFile, textFile } from '../helpers/export.js';
@@ -184,6 +185,10 @@
         },
         gameName() {
           return findGame(this.game?.number)?.name ?? this.game?.name?.trim() ?? 'the game';
+        },
+        // For a game that no library can read the sounds of
+        unreadable() {
+          return hasUnreadableSounds(this.game?.number) ? unreadableText(this.gameName) : '';
         },
         checkText() {
           const names = listText(this.files.map(({ name }) => name));

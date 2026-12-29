@@ -15,7 +15,7 @@
 // since it can be something else than the game is called.
 import { DCSExplorer } from 'dcsexplorer';
 import { WPCEdit } from 'wpcedit';
-import { findGame, findKnownRom } from './knownSoundRoms.js';
+import { findGame, findKnownRom, hasUnreadableSounds } from './knownSoundRoms.js';
 import { chooseOlderFiles, describeOlderFiles, findOlderVersions, isOlderSoundRom } from './olderSoundRoms.js';
 
 const FIRST_CHIP = 2;
@@ -103,6 +103,8 @@ function describeDcsFiles(files) {
   };
 }
 
+export const unreadableText = (name) => `WPC Edit can't read the sounds of ${name}.`;
+
 // Plans what happens when files are added to those that are already there.
 // `game` is the opened game, { number, name }. `near` is the path of the game
 // ROM, when the files come with it: of several versions of the sound, the one
@@ -115,6 +117,9 @@ function describeDcsFiles(files) {
 //   chips that get another file, and `leftOut` the names of files that don't
 //   belong with the others.
 export function planSoundFiles({ existing = [], incoming, game, near = null }) {
+  if (hasUnreadableSounds(game?.number)) {
+    return { error: unreadableText(findGame(game.number).name) };
+  }
   const candidates = incoming.filter(({ bytes }) => !isGameRom(bytes));
   if (candidates.length === 0) {
     return { error: 'There are no sound ROMs here, only a game ROM.' };

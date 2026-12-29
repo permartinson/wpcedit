@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The buttons for the next page and the next image stop at the last one, and lists with several pages say which page is shown.
 - "Export range" for full frame images no longer uses the last image that was chosen for another image.
 - Settings tells that the warning messages have been reset every time, not only the first.
+- The app knows which game the sound ROMs of Addams Family Values and Hot Shot Basketball are for. For Strike Master and League Champ it says that the sounds can't be read, instead of asking for more sound ROMs.
 
 ## [0.19.0] - 2026-12-26
 
