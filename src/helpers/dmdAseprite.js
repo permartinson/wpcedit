@@ -328,37 +328,30 @@ export function frameProperties(sprite, frame) {
   return found?.properties ?? null;
 }
 
-// The colors a sprite's frames use, as { r, g, b, a } (alpha 0 is
+// The colors that a sprite's visible layers use, as { r, g, b, a } (alpha 0 is
 // transparent). An indexed sprite has its palette; for RGBA and grayscale
 // the colors are gathered from the cels.
 function usedColors(sprite) {
+  const shown = new Set(shownLayers(sprite));
+  const cels = sprite.frames
+    .flatMap((frame) => frame.cels)
+    .filter((cel) => cel.pixels && cel.linkedFrame === undefined && shown.has(cel.layer));
   if (sprite.colorDepth === 8) {
     // Only the colors that some cel uses: Aseprite's palettes have many more
     const used = new Set();
-    for (const frame of sprite.frames) {
-      for (const cel of frame.cels) {
-        if (cel.pixels && cel.linkedFrame === undefined) {
-          cel.pixels.forEach((index) => used.add(index));
-        }
-      }
-    }
+    cels.forEach((cel) => cel.pixels.forEach((index) => used.add(index)));
     return (sprite.palette ?? []).map((color, index) =>
       (index === sprite.transparentIndex || !used.has(index) ? { ...color, a: 0 } : color));
   }
   const colors = new Map();
   const bpp = sprite.colorDepth / 8;
-  for (const frame of sprite.frames) {
-    for (const cel of frame.cels) {
-      if (!cel.pixels || cel.linkedFrame !== undefined) {
-        continue;
-      }
-      for (let p = 0; p + bpp <= cel.pixels.length; p += bpp) {
-        const color = bpp === 4
-          ? { r: cel.pixels[p], g: cel.pixels[p + 1], b: cel.pixels[p + 2], a: cel.pixels[p + 3] }
-          : { r: cel.pixels[p], g: cel.pixels[p], b: cel.pixels[p], a: cel.pixels[p + 1] };
-        if (color.a !== 0) {
-          colors.set((color.r << 16) | (color.g << 8) | color.b, { ...color, a: 255 });
-        }
+  for (const { pixels } of cels) {
+    for (let p = 0; p + bpp <= pixels.length; p += bpp) {
+      const color = bpp === 4
+        ? { r: pixels[p], g: pixels[p + 1], b: pixels[p + 2], a: pixels[p + 3] }
+        : { r: pixels[p], g: pixels[p], b: pixels[p], a: pixels[p + 1] };
+      if (color.a !== 0) {
+        colors.set((color.r << 16) | (color.g << 8) | color.b, { ...color, a: 255 });
       }
     }
   }

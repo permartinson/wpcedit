@@ -91,6 +91,18 @@ describe('reading a file that was not exported from WPC Edit', () => {
     expect(read.shades).toBe(2);
     expect(Array.from(read.frames[0].pixels.slice(0, 3))).toEqual([2, 0, 1]);
   });
+
+  it('only counts the colors in the layers that are shown', () => {
+    const sketch = rgbaSprite([[1, 2, 3], [40, 50, 60], [70, 80, 90]]).frames[0].cels[0];
+    const sprite = rgbaSprite([[0, 0, 0], [255, 255, 255]]);
+    sprite.frames[0].cels.push({ ...sketch, layer: 1 });
+    sprite.layers = [...layers, { name: 'sketch', type: 0, childLevel: 0, visible: false }];
+    const read = readDmdSprite(sprite);
+    expect(read.error).toBeUndefined();
+    expect(Array.from(read.frames[0].pixels.slice(0, 3))).toEqual([1, 2, 0]);
+    sprite.layers[1].visible = true;
+    expect(readDmdSprite(sprite).error).toMatch(/colors besides transparent/);
+  });
 });
 
 describe('the line about an image in the image windows', () => {

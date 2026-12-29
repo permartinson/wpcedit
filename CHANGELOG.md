@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A game with a damaged track can be opened. The app tells which track it is.
 - Images that are drawn in the lists no longer stop other things that the page is loading.
 - If the browser has removed the ROM that was open, the app starts without a ROM and tells why. It looked as if the ROM was still open, but every view was empty.
+- An Aseprite file that wasn't exported from WPC Edit can be imported also when a hidden layer has more colors.
 
 ## [0.19.0] - 2026-12-26
 
