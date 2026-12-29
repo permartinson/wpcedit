@@ -114,6 +114,22 @@ async function backToHome(page) {
   await expect(page.locator('.navigation')).toBeVisible();
 }
 
+test('the font comes with the app, and nothing from other sites', async ({ page, baseURL }) => {
+  const others = [];
+  page.on('request', (request) => {
+    if (/^http/.test(request.url()) && new URL(request.url()).origin !== new URL(baseURL).origin) {
+      others.push(request.url());
+    }
+  });
+  await openApp(page);
+  // The page is drawn with it, so it has been loaded
+  await expect.poll(() => page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter(({ family, status }) => family.includes('Inria Sans') && status === 'loaded').length;
+  })).toBeGreaterThan(0);
+  expect(others).toEqual([]);
+});
+
 test('home without a ROM', async ({ page }) => {
   const errors = await openApp(page);
   await expect(page.getByText('Drop a WPC Pinball game ROM file or a zip file here')).toBeVisible();

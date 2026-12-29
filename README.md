@@ -75,6 +75,10 @@ The app aims at [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. `npm run che
 - BMP export does not work with some sprite dimensions. All sprites are now exported as full 128x32 frames.
 - Sprite table adress propery is not fully working, seems to generate the same address for all tables.
 
+## Inria Sans
+
+- The font is [Inria Sans](https://github.com/BlackFoundryCom/InriaFonts) by Black[Foundry], from the package `@fontsource/inria-sans`. It comes with the app (`src/assets/fonts.css`), so nothing is fetched from another site. Its license (SIL Open Font License 1.1) is shown in Settings.
+
 ## WPCEdit.js
 
 - This project is built upon my Javascript library WPCEdit.js, which is port of the original WPC Edit app. The repository for the library is here: https://github.com/permartinson/wpcedit.js

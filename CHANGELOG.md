@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The libraries are updated: WPCEdit.js to 1.14.0, DCSExplorer.js to 0.10.0 and Pin2151Explorer.js to 0.5.1. With WPCEdit.js 1.14.0, Addams Family Values and Hot Shot Basketball show more of the game (such as the high scores), and "GREG MCKAY" in Dirty Harry can be longer than before.
+- The font comes with the app instead of from Google, so the app looks the same without internet and nothing is fetched from another site.
 
 ### Fixed
 - Changes are not lost without a word when they can't be made again as the app starts, for example after an update. The app tells which they are, and keeps them until you remove them. When one change to the sounds couldn't be made, all of them were missing.

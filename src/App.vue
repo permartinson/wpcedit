@@ -77,9 +77,9 @@ export default {
 </script>
 
 <style>
+  @import './assets/fonts.css';
   @import './assets/variables.css';
   @import './assets/graphics.css';
-  @import url('https://fonts.googleapis.com/css2?family=Inria+Sans:wght@300;400;700&display=swap');
 
   html {
     font-size: 62.5%;

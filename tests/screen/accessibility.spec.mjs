@@ -494,12 +494,13 @@ test.describe('every view passes axe, apart from the known problems', () => {
     await loadRom(page);
     await openFromHome(page, 'Settings');
     await check(page, 'settings');
-    for (const name of ['DCSExplorer.js', 'Pin2151Explorer.js']) {
+    for (const name of ['DCSExplorer.js', 'Pin2151Explorer.js', 'Inria Sans']) {
       await page.getByText(`License of ${name}`).click();
     }
     const licenses = page.getByText('Redistribution and use in source and binary forms');
     await expect(licenses).toHaveCount(2);
     await expect(licenses.last()).toBeVisible();
+    await expect(page.getByText('This Font Software is licensed under the SIL Open Font License')).toBeVisible();
     await check(page, 'settings, license');
     await backToHome(page);
 

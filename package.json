@@ -21,6 +21,7 @@
     "gh-pages-deploy": "node scripts/gh-pages-deploy.js"
   },
   "dependencies": {
+    "@fontsource/inria-sans": "^6.0.0",
     "@pixi/filter-adjustment": "^5.1.1",
     "@pixi/filter-advanced-bloom": "^5.1.1",
     "@vueuse/core": "^9.12.0",
