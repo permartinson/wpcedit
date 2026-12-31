@@ -245,12 +245,24 @@ export default {
             this.done = names.length === 1 ? `Sound ${names[0]} is replaced.` : `${names.length} sounds are replaced.`;
         },
         toggleSound(index) {
-            return this.toggle(index, 'the sound', 'soundWav', [index]);
+            return this.toggle(index, 'the sound', async () => {
+                const wav = await this.toPlay.run('soundWav', index);
+                if (wav === null) {
+                    return false;
+                }
+                return wav && this.player.play(index, wav);
+            });
         },
         toggleTrack(track) {
-            return this.toggle(trackKey(track), `track ${track.name}`, 'trackWav', [track.number, this.loops]);
+            const key = trackKey(track);
+            return this.toggle(key, `track ${track.name}`, () => this.player.playWhileMade(
+                key, this.toPlay.stream('trackChunks', track.number, this.loops), this.cantPlay));
         },
-        async toggle(key, name, method, args) {
+        cantPlay(error) {
+            this.alert = `The sound can't be played: ${error.message}`;
+        },
+        // `start` starts to play it. It resolves to false if there is nothing to play.
+        async toggle(key, name, start) {
             const { playing } = this;
             this.stopPlaying();
             if (playing === key) {
@@ -258,19 +270,20 @@ export default {
             }
             const loading = markRaw({ key, text: `Getting ${name} ready…` });
             this.loading = loading;
-            const wav = await this.read(this.toPlay, method, ...args);
-            // Something else can have been started meanwhile
-            if (this.loading !== loading) {
-                return;
-            }
-            this.loading = null;
-            if (this.isMissing(wav, name)) {
-                return;
-            }
             try {
-                await this.player.play(key, wav);
+                const isPlaying = await start();
+                // Something else can have been started meanwhile
+                if (this.loading === loading && isPlaying === false) {
+                    this.nothingIn(name);
+                }
             } catch (error) {
-                this.alert = `The browser can't play the sound: ${error.message}`;
+                if (this.loading === loading) {
+                    this.cantPlay(error);
+                }
+            } finally {
+                if (this.loading === loading) {
+                    this.loading = null;
+                }
             }
         },
         stopExport() {
@@ -298,9 +311,12 @@ export default {
         // Whether there is nothing to use. Tells why, unless it was stopped.
         isMissing(data, name) {
             if (data === null) {
-                this.alert = `There is nothing to get from ${name}. It can be damaged.`;
+                this.nothingIn(name);
             }
             return !data;
+        },
+        nothingIn(name) {
+            this.alert = `There is nothing to get from ${name}. It can be damaged.`;
         },
         save(name, method, args, fileName, type) {
             return this.whileExporting(`Exporting ${name}…`, async () => {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Tracks in games from before DCS start to play almost at once. The app made the whole track first, and that could take half a minute for the longest. Now it makes the rest while you listen, and keeps only some seconds of it in memory. Exported files are the same as before.
+
 ## [0.20.0] - 2026-12-29
 
 ### Added

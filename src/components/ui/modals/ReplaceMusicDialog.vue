@@ -177,25 +177,28 @@ export default {
             }
         },
         async toggle(key) {
-            const { playing, request } = this;
+            const { playing } = this;
             this.stop();
             this.error = '';
             if (playing === key) {
                 return;
             }
-            const { track } = request;
+            const { track } = this.request;
             this.loading = key;
             try {
-                const wav = await (key === 'old' ? this.sounds.run('trackWav', track.number) : this.sounds.run('songWav', this.result.song));
-                // Something else can have been started, or the window closed
-                if (wav && this.loading === key && this.request === request) {
+                const source = key === 'old' ? this.sounds.stream('trackChunks', track.number) : this.sounds.stream('songChunks', this.result.song);
+                const isPlaying = await this.player.playWhileMade(key, source, this.cantPlay);
+                // Undefined if something else was started, or the window closed
+                if (isPlaying !== undefined) {
                     this.loading = null;
-                    await this.player.play(key, wav);
                 }
             } catch (error) {
                 this.loading = null;
-                this.error = `The song can't be played: ${error.message}`;
+                this.cantPlay(error);
             }
+        },
+        cantPlay(error) {
+            this.error = `The song can't be played: ${error.message}`;
         },
         replace() {
             const { result, request } = this;

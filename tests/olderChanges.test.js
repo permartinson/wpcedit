@@ -87,13 +87,18 @@ describe('changing the sounds from before DCS', () => {
 
   it('can play a song before it is used', async () => {
     const current = reader();
-    const old = current.trackWav(1);
+    const old = [...current.trackChunks(1)];
     const { song } = await current.readFurnace(1, songWith(64));
-    const wav = await current.songWav(song);
-    expect(wav).not.toEqual(old);
-    expect(current.trackWav(1)).toEqual(old);
+    const played = [...current.songChunks(song)];
+    expect(played).not.toEqual(old);
+    expect([...current.trackChunks(1)]).toEqual(old);
+    // Also when it is stopped before the end
+    const stopped = current.songChunks(song);
+    expect(stopped.next().value).toEqual(played[0]);
+    stopped.return();
+    expect([...current.trackChunks(1)]).toEqual(old);
     current.setChanges([[song]]);
-    expect(current.trackWav(1)).toEqual(wav);
+    expect([...current.trackChunks(1)]).toEqual(played);
   });
 
   it('replaces speech and sampled sounds, which keep their names when they are moved', async () => {

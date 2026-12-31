@@ -157,7 +157,7 @@ describe('songs from Furnace as music in the game', () => {
     expect(fits).toBe(true);
     expect(size).toBeGreaterThan(0);
     expect(size).toBeLessThan(room);
-    expect(await reader.songWav(song)).not.toEqual(old);
+    expect([...reader.songChunks(song)]).not.toEqual([...reader.trackChunks(1)]);
     expect(reader.trackWav(1)).toEqual(old);
     // Notes that never come again take much space
     let seed = 1;

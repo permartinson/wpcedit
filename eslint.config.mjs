@@ -31,6 +31,10 @@ export default [
     },
   },
   {
+    files: ['src/worklets/**/*.js'],
+    languageOptions: { globals: { ...globals.audioWorklet } },
+  },
+  {
     // Node scripts, tests and config files
     files: ['scripts/**/*.js', 'tests/**/*.{js,mjs}', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },

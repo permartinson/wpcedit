@@ -63,6 +63,10 @@ export function readOlderSounds(files, changes = []) {
             const track = rom.tracks.get(number);
             return track?.toWav({ loops, loopPoints: loops > 1 && track.loop !== undefined }) ?? null;
         },
+        // The same samples a little at a time, for listening
+        *trackChunks(number, loops = 1) {
+            yield* rom.tracks.get(number)?.toSampleChunks({ loops }) ?? [];
+        },
         trackText(number) {
             return withNames(rom, rom.tracks.get(number)?.toText() ?? '');
         },
@@ -108,9 +112,15 @@ export function readOlderSounds(files, changes = []) {
             });
             return findRoom(read, number);
         },
-        // How the game would play a song from readFurnace()
-        songWav(song, loops = 1) {
-            return whileChanged([...made, [song]], () => rom.tracks.get(song.track).toWav({ loops }));
+        // How the game would play a song from readFurnace(), a little at a
+        // time. The song is in the ROM until the last one, or return().
+        *songChunks(song) {
+            try {
+                makeOlderChanges(rom, [...made, [song]]);
+                yield* rom.tracks.get(song.track).toSampleChunks();
+            } finally {
+                makeOlderChanges(rom, made);
+            }
         },
     };
 

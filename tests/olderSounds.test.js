@@ -132,6 +132,10 @@ describe('the sounds from before DCS', () => {
     expect(new TextDecoder().decode(reader.soundWav(0).subarray(0, 4))).toBe('RIFF');
     expect(reader.soundWav(9)).toBeNull();
     expect(reader.trackWav(9)).toBeNull();
+    const played = [...reader.trackChunks(1, 2)].flatMap((chunk) => [...chunk]);
+    expect(played).toEqual([...new Int16Array(twice.slice(44, 44 + 2 * played.length).buffer)]);
+    expect(played.length / 55930).toBeCloseTo(1.87, 1);
+    expect([...reader.trackChunks(9)]).toEqual([]);
     expect(reader.trackText(1)).toMatch(/^Track 01, music/);
     expect(reader.tracksText()).toMatch(/Track 05, speech/);
   });
