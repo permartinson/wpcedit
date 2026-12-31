@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-31
+
 ### Changed
 - Tracks in games from before DCS start to play almost at once. The app made the whole track first, and that could take half a minute for the longest. Now it makes the rest while you listen, and keeps only some seconds of it in memory. Exported files are the same as before.
 - Tracks in games with DCS sound are played in the same way, also when you edit a track. The app no longer stops for a moment when you play a long one.
@@ -330,7 +332,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory leak in the plasma display style: every time the large DMD view was redrawn (for example when stepping to the next image), 4,096 new dot sprites were added to the stage without removing the old ones. The dots are now created once and only change texture when the image changes.
 - `register-service-worker` is now a direct dependency. The app imports it, but only got it through WPCEdit.js 0.4.4, and the library no longer includes it from 0.5.0.
 
-[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/permartinson/wpcedit/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/permartinson/wpcedit/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/permartinson/wpcedit/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/permartinson/wpcedit/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/permartinson/wpcedit/compare/v0.17.0...v0.18.0
