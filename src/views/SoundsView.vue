@@ -317,32 +317,52 @@
           this.$nextTick(() => this.$el.querySelector('input[type=file]')?.focus());
         },
         toggleSound(index) {
-          return this.toggle(index, () => SoundStore.wavOf(index));
+          return this.toggle(index, () => {
+            const wav = SoundStore.wavOf(index);
+            return wav && this.player.play(index, wav);
+          });
         },
         toggleTrack(track) {
-          return this.toggle(trackKey(track), () => this.trackWav(track));
+          const key = trackKey(track);
+          const failed = (error) => this.trackFailed(track, error);
+          return this.toggle(key, async () => {
+            if (await this.player.playWhileMade(key, SoundStore.trackStreamOf(track.number), failed) === false) {
+              this.tellNothingIn(track);
+            }
+          }, failed);
+        },
+        // A track can have a damaged sound a while after the start
+        trackFailed(track, error) {
+          if (error.code === 'damaged') {
+            this.tellNothingIn(track);
+          } else {
+            this.cantPlay(error);
+          }
+        },
+        cantPlay(error) {
+          this.alert = `The sound can't be played: ${error.message}`;
+        },
+        tellNothingIn({ name }) {
+          this.alert = `Track ${name} can't be played. It has no sounds, or one of them is damaged.`;
         },
         // Null, with a message, if a sound in the track is damaged
-        trackWav({ number, name }) {
-          const wav = SoundStore.trackWavOf(number);
+        trackWav(track) {
+          const wav = SoundStore.trackWavOf(track.number);
           if (!wav) {
-            this.alert = `Track ${name} can't be played. It has no sounds, or one of them is damaged.`;
+            this.tellNothingIn(track);
           }
           return wav;
         },
-        async toggle(key, getWav) {
+        // `start` starts to play it, and `failed` gets what goes wrong
+        async toggle(key, start, failed = this.cantPlay) {
           if (this.player.playing === key) {
             this.player.stop();
             return;
           }
-          const wav = getWav();
-          if (!wav) {
-            return;
-          }
           try {
-            await this.player.play(key, wav);
+            await start();
           } catch (error) {
-            this.alert = `The browser can't play the sound: ${error.message}`;
+            failed(error);
           }
         },
         // The files have the address as their name, so that the sound can be

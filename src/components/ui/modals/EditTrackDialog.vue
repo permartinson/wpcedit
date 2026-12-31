@@ -10,8 +10,8 @@
         <div class="modal-body" v-if="show" tabindex="0" role="region" aria-label="Track">
             <div class="tools">
                 <div class="listen">
-                    <SoundButton compact kind="" name="the changed track" :isPlaying="player.playing === 'new'" @toggle="toggle('new', () => wavOfTrack(steps))">{{ isChanged ? 'Changed track' : 'Track' }}</SoundButton>
-                    <SoundButton v-if="isChanged" compact kind="" name="the track as it is now" :isPlaying="player.playing === 'old'" @toggle="toggle('old', () => wavOfTrack(original))">As it is now</SoundButton>
+                    <SoundButton compact kind="" name="the changed track" :isPlaying="player.playing === 'new'" @toggle="toggleTrack('new', steps)">{{ isChanged ? 'Changed track' : 'Track' }}</SoundButton>
+                    <SoundButton v-if="isChanged" compact kind="" name="the track as it is now" :isPlaying="player.playing === 'old'" @toggle="toggleTrack('old', original)">As it is now</SoundButton>
                 </div>
                 <div class="listen" role="group" aria-label="Add">
                     <label class="body-sm">Row
@@ -59,7 +59,7 @@
                         <template v-if="row.type === 'play'">
                             <td>
                                 <div class="sound">
-                                    <SoundButton :name="`${row.name}, row ${index + 1}`" :isPlaying="player.playing === row.id" @toggle="toggle(row.id, () => wavOfSound(row))"></SoundButton>
+                                    <SoundButton :name="`${row.name}, row ${index + 1}`" :isPlaying="player.playing === row.id" @toggle="toggleSound(row)"></SoundButton>
                                     <input class="field body-sm mono address" type="text" list="track-sounds" autocomplete="off" spellcheck="false" :aria-label="`Sound in row ${index + 1}`" :value="row.name" @change="setSound(row, $event.target)">
                                 </div>
                             </td>
@@ -128,6 +128,7 @@ const SoundStore = useSoundStore(store);
 const mostTimes = 255;
 const mostFade = 0xffff;
 const newPasses = 2;
+const nothingToPlay = 'it has no sounds, or one of them is damaged.';
 
 // Changes the sounds, the levels and the repeated parts of a track. Nothing in the ROM changes before "Change track".
 export default {
@@ -405,26 +406,32 @@ export default {
             // The button is gone, so the focus goes to the row that took its place
             this.$refs.table.querySelectorAll('tbody tr')[Math.min(index, this.rows.length - 1)]?.querySelector('input').focus();
         },
-        wavOfSound({ sound }) {
-            return SoundStore.wavOf(sound);
+        toggleSound({ id, sound }) {
+            return this.toggle(id, () => {
+                const wav = SoundStore.wavOf(sound);
+                return wav ? this.player.play(id, wav) : false;
+            });
         },
-        wavOfTrack(steps) {
-            return SoundStore.trackWavOf(this.track.number, withoutIds(steps));
+        toggleTrack(key, steps) {
+            return this.toggle(key, () => this.player.playWhileMade(
+                key, SoundStore.trackStreamOf(this.track.number, withoutIds(steps)), this.cantPlay));
         },
-        async toggle(key, getWav) {
+        cantPlay(error) {
+            this.playError = `It can't be played: ${error.code === 'damaged' ? nothingToPlay : error.message}`;
+        },
+        // `start` starts to play it. It gives false if there is nothing to play.
+        async toggle(key, start) {
             if (this.player.playing === key) {
                 this.player.stop();
                 return;
             }
             this.playError = '';
             try {
-                const wav = getWav();
-                if (!wav) {
-                    throw new Error('it has no sounds, or one of them is damaged.');
+                if (await start() === false) {
+                    throw new Error(nothingToPlay);
                 }
-                await this.player.play(key, wav);
             } catch (error) {
-                this.playError = `It can't be played: ${error.message}`;
+                this.cantPlay(error);
             }
         },
         save() {

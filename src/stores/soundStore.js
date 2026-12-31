@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { DCSExplorer, EncodedSound, formatAddress, formatTrackNumber } from 'dcsexplorer';
+import { DCSExplorer, EncodedSound, SAMPLE_RATE, formatAddress, formatTrackNumber } from 'dcsexplorer';
 import { Pin2151Explorer } from 'pin2151explorer';
 import { get, set } from './cache.js';
 import { chipNames, describeFiles, planSoundFiles } from '../helpers/soundRoms.js';
@@ -291,6 +291,17 @@ export const useSoundStore = defineStore('soundStore', {
         // With steps it is the track as it would be with them.
         trackWavOf(number, steps) {
             return sounds?.tracks.mix(number, steps)?.toWav() ?? null;
+        },
+        // The same samples a little at a time, as a source for playWhileMade()
+        // in helpers/soundPlayer.js. They are made so fast that it needs no
+        // worker. Throws if the steps can't be used.
+        trackStreamOf(number, steps) {
+            const chunks = sounds.tracks.mixChunks(number, steps);
+            return {
+                sampleRate: SAMPLE_RATE,
+                next: async () => chunks.next().value ?? null,
+                close: () => chunks.return(),
+            };
         },
         // What the track does, step by step (see rom.tracks.steps() in the library)
         stepsOf(number) {

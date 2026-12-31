@@ -26,6 +26,14 @@ const { u2, u3 } = makeSoundRoms();
 const other = makeSoundRoms({ version: 2 });
 const file = (path, bytes) => ({ path, bytes });
 const game = { number: '1', name: 'MADE UP GAME' };
+// How many samples a source for the player gives
+async function playedLength(source) {
+  let length = 0;
+  for (let chunk = await source.next(); chunk; chunk = await source.next()) {
+    length += chunk.length;
+  }
+  return length;
+}
 const paths = (plan) => plan.files?.map(({ path }) => path);
 
 describe('the list of known sound ROMs', () => {
@@ -144,6 +152,8 @@ describe('sound store', () => {
     // The whole track: an intro of 50 frames and a loop of 100, with 1 frame after it
     expect(store.trackWavOf(0)).toHaveLength(44 + 151 * 480 + 68);
     expect(store.trackWavOf(9)).toBeNull();
+    expect(await playedLength(store.trackStreamOf(0))).toBe(151 * 240);
+    expect(await playedLength(store.trackStreamOf(9))).toBe(0);
     expect(soundsText(sounds).split('\n')[1]).toBe('100010.wav\t0.77\t18\tyes\t0000');
   });
 
